@@ -1,0 +1,4828 @@
+<!doctype html>
+<!-- Tape Six. Save this text as tape-six.html, then double-click it to play. Needs internet the first time, to load three.js. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Tape six</title>
+    <meta
+      name="description"
+      content="Tape six is a first-person found-footage horror game seen through a camcorder. You walk an endless, pitch-dark maze of white tile with only a torch, looking for five lost cameras, saving battery and hiding from things that react to light. Liminal space, backrooms and analog horror style, with 3D sound, film grain and static. Plays with mouse and keyboard or touch."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #f1f3ee;
+        --dim: #b9beb6;
+        --rec: #ff2a1c;
+        --shade: rgba(6, 7, 7, 0.62);
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        background: #050606;
+        color: var(--ink);
+        font:
+          17px/1.5 DotGothic16,
+          'MS Gothic',
+          ui-monospace,
+          monospace;
+        overflow: hidden;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #view {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+      .playing #view {
+        cursor: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #msg {
+        position: fixed;
+        left: 24px;
+        bottom: 24px;
+        margin: 0;
+        max-width: 44ch;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view" aria-label="Camcorder view"></canvas>
+    <p id="msg">Loading the tape</p>
+
+    <style>
+      .scr {
+        position: fixed;
+        inset: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        padding: max(28px, env(safe-area-inset-top)) max(6vw, 20px, env(safe-area-inset-right))
+          max(28px, env(safe-area-inset-bottom)) max(6vw, 20px, env(safe-area-inset-left));
+        text-shadow:
+          0 0 2px #000,
+          0 1px 3px #000;
+      }
+      .scr > div {
+        margin-top: auto;
+        width: 100%;
+        max-width: 860px;
+      }
+      .scr::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(to top, rgba(3, 4, 4, 0.86), rgba(3, 4, 4, 0.35) 55%, transparent 85%);
+      }
+      h1,
+      h2 {
+        font-weight: 400;
+        line-height: 1.05;
+        margin: 0 0 10px;
+        font-size: clamp(40px, min(9vw, 14vh), 92px);
+        letter-spacing: -0.01em;
+      }
+      h2 {
+        font-size: clamp(34px, 6vw, 56px);
+      }
+      .scr p {
+        margin: 0 0 16px;
+        max-width: 56ch;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin: 0 0 24px;
+      }
+      button {
+        font: inherit;
+        color: var(--ink);
+        background: var(--shade);
+        border: 2px solid var(--ink);
+        padding: 10px 20px;
+        min-height: 48px;
+        cursor: pointer;
+        border-radius: 2px;
+        text-shadow: none;
+      }
+      button:hover {
+        background: rgba(241, 243, 238, 0.18);
+      }
+      button.go {
+        background: var(--ink);
+        color: #0a0b0a;
+      }
+      button.go:hover {
+        background: #fff;
+      }
+      :focus-visible {
+        outline: 3px solid var(--rec);
+        outline-offset: 3px;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 0 26px;
+        margin: 0 0 10px;
+        font-size: 16px;
+      }
+      dl div {
+        display: flex;
+        gap: 10px;
+        justify-content: space-between;
+        border-bottom: 1px solid rgba(241, 243, 238, 0.22);
+        padding: 5px 0;
+      }
+      dt {
+        color: var(--dim);
+      }
+      dd {
+        margin: 0;
+        text-align: right;
+        white-space: nowrap;
+      }
+      details {
+        margin: 0 0 8px;
+      }
+      summary {
+        cursor: pointer;
+        min-height: 44px;
+        padding: 9px 0;
+        width: max-content;
+        max-width: 100%;
+      }
+      .set {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 4px 32px;
+        margin: 0 0 20px;
+      }
+      .set label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        min-height: 44px;
+      }
+      .set input[type='range'] {
+        width: 46%;
+        accent-color: var(--ink);
+        height: 28px;
+      }
+      .set input[type='checkbox'] {
+        width: 24px;
+        height: 24px;
+        accent-color: var(--ink);
+      }
+      .scr p.warn {
+        font-size: 15px;
+        color: var(--dim);
+        margin: 0;
+      }
+      .keys-t {
+        display: none;
+      }
+      .touch .keys-t {
+        display: grid;
+      }
+      .touch .keys-m {
+        display: none;
+      }
+    </style>
+    <section class="scr" id="title" hidden>
+      <div>
+        <h1>Tape six</h1>
+        <p>
+          Five people came down here with cameras. All five are still recording. Find them. Wear headphones.
+        </p>
+        <div class="row">
+          <button class="go" id="go">Start recording</button><button id="go-on" hidden>Continue</button>
+        </div>
+        <dl class="keys-m">
+          <div>
+            <dt>Walk, look</dt>
+            <dd>WASD, mouse</dd>
+          </div>
+          <div>
+            <dt>Run, crouch</dt>
+            <dd>Shift, C</dd>
+          </div>
+          <div>
+            <dt>Torch on or off</dt>
+            <dd>F</dd>
+          </div>
+          <div>
+            <dt>Zoom in, hear further</dt>
+            <dd>Right mouse</dd>
+          </div>
+          <div>
+            <dt>Crank the torch</dt>
+            <dd>Hold R</dd>
+          </div>
+          <div>
+            <dt>Pick up, fresh battery</dt>
+            <dd>E, Q</dd>
+          </div>
+        </dl>
+        <dl class="keys-t">
+          <div>
+            <dt>Walk</dt>
+            <dd>Left thumb</dd>
+          </div>
+          <div>
+            <dt>Look</dt>
+            <dd>Right thumb</dd>
+          </div>
+        </dl>
+        <details>
+          <summary>Options</summary>
+          <div class="set">
+            <label
+              >Look speed <input type="range" id="o1" data-o="sens" min=".3" max="2.5" step=".1"
+            /></label>
+            <label>Volume <input type="range" id="o2" data-o="vol" min="0" max="1" step=".05" /></label>
+            <label
+              >Brightness <input type="range" id="o3" data-o="bright" min=".7" max="1.8" step=".05"
+            /></label>
+            <label>Flicker and static bursts <input type="checkbox" id="o4" data-o="flash" /></label>
+            <label>Camera shake <input type="checkbox" id="o5" data-o="shake" /></label>
+            <label>Invert vertical look <input type="checkbox" id="o6" data-o="invert" /></label>
+          </div>
+        </details>
+        <p class="warn">
+          Contains flashing static, sudden images and loud sounds. If you are sensitive to light, turn off
+          flicker and static bursts in Options.
+        </p>
+      </div>
+    </section>
+
+    <section class="scr" id="pause" hidden>
+      <div>
+        <h2>Paused</h2>
+        <div class="row">
+          <button class="go" id="back">Keep recording</button><button id="quit">Back to title</button>
+        </div>
+        <div class="set">
+          <label>Look speed <input type="range" id="p1" data-o="sens" min=".3" max="2.5" step=".1" /></label>
+          <label>Volume <input type="range" id="p2" data-o="vol" min="0" max="1" step=".05" /></label>
+          <label
+            >Brightness <input type="range" id="p3" data-o="bright" min=".7" max="1.8" step=".05"
+          /></label>
+          <label>Flicker and static bursts <input type="checkbox" id="p4" data-o="flash" /></label>
+          <label>Camera shake <input type="checkbox" id="p5" data-o="shake" /></label>
+          <label>Invert vertical look <input type="checkbox" id="p6" data-o="invert" /></label>
+        </div>
+        <dl class="keys-m">
+          <div>
+            <dt>Torch on or off</dt>
+            <dd>F</dd>
+          </div>
+          <div>
+            <dt>Zoom in, hear further</dt>
+            <dd>Right mouse</dd>
+          </div>
+          <div>
+            <dt>Crank the torch</dt>
+            <dd>Hold R</dd>
+          </div>
+          <div>
+            <dt>Pick up, fresh battery</dt>
+            <dd>E, Q</dd>
+          </div>
+          <div>
+            <dt>Run, crouch</dt>
+            <dd>Shift, C</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="scr" id="end" hidden>
+      <div>
+        <h2 id="end-title">End of tape</h2>
+        <p id="end-text"></p>
+        <dl>
+          <div>
+            <dt>Recorded</dt>
+            <dd id="s-time"></dd>
+          </div>
+          <div>
+            <dt>Walked</dt>
+            <dd id="s-dist"></dd>
+          </div>
+          <div>
+            <dt>Tapes found</dt>
+            <dd id="s-tape"></dd>
+          </div>
+          <div>
+            <dt>Times the rooms moved</dt>
+            <dd id="s-shift"></dd>
+          </div>
+        </dl>
+        <div class="row">
+          <button class="go" id="retry">Continue</button><button id="again">Record again</button
+          ><button id="to-title">Back to title</button>
+        </div>
+      </div>
+    </section>
+
+    <style>
+      #touch {
+        position: fixed;
+        inset: 0;
+        touch-action: none;
+      }
+      #stick {
+        position: absolute;
+        width: 104px;
+        height: 104px;
+        margin: -52px;
+        border: 2px solid rgba(241, 243, 238, 0.4);
+        border-radius: 50%;
+        opacity: 0;
+        pointer-events: none;
+      }
+      #knob {
+        position: absolute;
+        left: 30px;
+        top: 30px;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: rgba(241, 243, 238, 0.4);
+      }
+      #touch button {
+        position: absolute;
+        min-width: 62px;
+        min-height: 52px;
+        padding: 4px 10px;
+        font-size: 15px;
+        border-width: 1px;
+        border-color: rgba(241, 243, 238, 0.5);
+        background: rgba(6, 7, 7, 0.35);
+      }
+      #touch button.on {
+        background: rgba(241, 243, 238, 0.35);
+      }
+      #btns {
+        position: absolute;
+        right: max(14px, env(safe-area-inset-right));
+        bottom: max(18px, env(safe-area-inset-bottom));
+        display: grid;
+        grid-template-columns: repeat(3, 66px);
+        gap: 8px;
+      }
+      #touch #btns button {
+        position: static;
+        min-width: 0;
+        width: 100%;
+      }
+      #touch #b-run {
+        left: max(14px, env(safe-area-inset-left));
+        bottom: max(18px, env(safe-area-inset-bottom));
+      }
+      #touch #b-low {
+        left: calc(max(14px, env(safe-area-inset-left)) + 74px);
+        bottom: max(18px, env(safe-area-inset-bottom));
+      }
+      #touch #b-pause {
+        left: 50%;
+        margin-left: -34px;
+        top: max(8px, env(safe-area-inset-top));
+        min-height: 44px;
+        opacity: 0.7;
+      }
+    </style>
+    <div id="touch" hidden>
+      <div id="stick"><div id="knob"></div></div>
+      <button id="b-pause">Pause</button><button id="b-run">Run</button><button id="b-low">Low</button>
+      <div id="btns">
+        <button id="b-swap">Swap</button><button id="b-crank">Crank</button><button id="b-zoom">Zoom</button
+        ><button id="b-use" style="grid-column: span 2">Pick up</button><button id="b-light">Torch</button>
+      </div>
+    </div>
+
+    <script
+      src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"
+      integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O"
+      crossorigin="anonymous"
+    ></script>
+    <script>
+      window.THREE || document.write('<script src="https://unpkg.com/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"><\/script>');
+    </script>
+    <script>
+/* Infinite labyrinth.
+   The plan is a set of endless straight halls (lines) on both axes. The gaps between
+   them are blocks, each cut into rooms. Everything is derived from hash(seed, ids, version),
+   so nothing is stored; bumping a block's version rearranges it behind the player.
+   A cell is 1 m. Its byte is ceiling height in half metres, 0 = solid wall. */
+const World = (() => {
+  const PITCH = 46,
+    CH = 24,
+    RAD = 3,
+    TEX = 256;
+  let seed = 1,
+    scene,
+    mat;
+  let lines, regions, versions, overrides, chunks, last;
+  const picked = new Set();
+  const texData = new Uint8Array(TEX * TEX);
+  let tex = null;
+
+  function hash(a, b, c = 0, d = 0) {
+    let h =
+      seed ^
+      Math.imul(a | 0, 0x27d4eb2d) ^
+      Math.imul(b | 0, 0x165667b1) ^
+      Math.imul(c | 0, 0x1b873593) ^
+      Math.imul(d | 0, 0x2545f491);
+    h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+  function rng(s) {
+    return () => {
+      s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // axis 0: halls running along z at some x. axis 1: halls running along x at some z.
+  function line(axis, i) {
+    const k = axis + ':' + i;
+    let l = lines.get(k);
+    if (!l) {
+      const r = rng(hash(i, axis, 77));
+      l = { p: i * PITCH + Math.floor(r() * 19) - 9, w: 6 + Math.floor(r() * 6), h: 7 + Math.floor(r() * 6) };
+      if (r() < 0.12) l.w = 4;
+      if (axis === 0 && i === 0) l = { p: -4, w: 8, h: 9 };
+      lines.set(k, l);
+    }
+    return l;
+  }
+  function find(axis, v) {
+    let i = Math.floor(v / PITCH);
+    while (v < line(axis, i).p) i--;
+    while (v >= line(axis, i + 1).p) i++;
+    return i;
+  }
+
+  function region(i, j, kind) {
+    const key = i + ',' + j + ',' + kind;
+    let g = regions.get(key);
+    if (g) return g;
+    const X = line(0, i),
+      Z = line(1, j),
+      X1 = line(0, i + 1).p,
+      Z1 = line(1, j + 1).p;
+    const inX = kind === 0 || kind === 1,
+      inZ = kind === 0 || kind === 2;
+    const x = inX ? X.p : X.p + X.w,
+      z = inZ ? Z.p : Z.p + Z.w;
+    const w = inX ? X.w : X1 - x,
+      d = inZ ? Z.w : Z1 - z;
+    const v = versions.get(key) || 0;
+    g = { key, i, j, kind, x, z, w, d, v, a: new Uint8Array(w * d), items: [], seen: false };
+    const r = rng(hash(i, j, kind, v));
+    if (kind === 0) g.a.fill(Math.max(X.h, Z.h));
+    else if (kind === 3) block(g, r);
+    else hall(g, r, kind === 1 ? X : Z);
+    regions.set(key, g);
+    return g;
+  }
+
+  function hall(g, r, L) {
+    const along = g.kind === 1,
+      len = along ? g.d : g.w,
+      wid = along ? g.w : g.d;
+    const set = (s, t, v) => {
+      g.a[along ? s * g.w + t : t * g.w + s] = v;
+    };
+    g.a.fill(L.h);
+    const home = along && g.i === 0 && Math.abs(g.j) < 2;
+    const k = home ? 1 : r();
+    if (k < 0.13) {
+      // walled in: a string of low rooms where the hall should be
+      const h = 5 + (r() < 0.5 ? 1 : 0);
+      for (let s = 0; s < len; s++) for (let t = 0; t < wid; t++) set(s, t, h);
+      let s = 0;
+      while (s < len) {
+        const at = s > len - 5 ? len - 1 : s,
+          dr = Math.floor(r() * (wid - 1));
+        for (let t = 0; t < wid; t++) set(at, t, t === dr || t === dr + 1 ? 5 : 0);
+        if (at === len - 1) break;
+        s += 6 + Math.floor(r() * 6);
+      }
+    } else if (k < 0.42 && wid > 4) {
+      // portal frames, one after another
+      const step = 6 + Math.floor(r() * 5),
+        low = Math.min(L.h - 1, 5 + Math.floor(r() * 2));
+      for (let s = 3; s < len - 1; s += step)
+        for (let t = 0; t < wid; t++) set(s, t, t === 0 || t === wid - 1 ? 0 : low);
+    } else if (k < 0.58 && wid >= 8) {
+      // colonnade
+      for (let s = 2; s < len - 1; s += 5) {
+        set(s, 2, 0);
+        set(s, wid - 3, 0);
+      }
+    }
+  }
+
+  function block(g, r) {
+    const { w, d, a } = g,
+      at = (x, z) => a[z * w + x],
+      put = (x, z, v) => {
+        a[z * w + x] = v;
+      };
+    const rooms = [];
+    const fill = (x0, z0, x1, z1, h) => {
+      for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) put(x, z, h);
+    };
+    const doorH = () => (r() < 0.85 ? 5 : 6);
+    const t = g.v === 0 && Math.abs(g.i) + Math.abs(g.j) < 2 ? 0.3 : r();
+
+    if (t < 0.7) {
+      // rooms by recursive splitting
+      const split = (x0, z0, x1, z1) => {
+        const W = x1 - x0,
+          D = z1 - z0,
+          big = Math.max(W, D);
+        if (big < 10 || (big < 17 && r() < 0.3)) {
+          fill(x0, z0, x1, z1, 5 + Math.floor(r() * r() * 6));
+          rooms.push([x0, z0, x1, z1]);
+          return;
+        }
+        const vx = W === D ? r() < 0.5 : W > D;
+        if (vx) {
+          const s = x0 + 4 + Math.floor(r() * (W - 8));
+          split(x0, z0, s, z1);
+          split(s + 1, z0, x1, z1);
+          for (let n = r() < 0.4 ? 2 : 1; n--;) {
+            const dw = Math.min(D, r() < 0.25 ? 3 : 2),
+              dh = doorH();
+            let p = 0;
+            for (let q = 0; q < 24; q++) {
+              p = z0 + Math.floor(r() * (D - dw + 1));
+              let ok = 1;
+              for (let e = 0; e < dw; e++) ok &= !!at(s - 1, p + e) & !!at(s + 1, p + e);
+              if (ok) break;
+            }
+            for (let e = 0; e < dw; e++)
+              for (let o = -1; o < 2; o++) if (!at(s + o, p + e)) put(s + o, p + e, dh);
+          }
+        } else {
+          const s = z0 + 4 + Math.floor(r() * (D - 8));
+          split(x0, z0, x1, s);
+          split(x0, s + 1, x1, z1);
+          for (let n = r() < 0.4 ? 2 : 1; n--;) {
+            const dw = Math.min(W, r() < 0.25 ? 3 : 2),
+              dh = doorH();
+            let p = 0;
+            for (let q = 0; q < 24; q++) {
+              p = x0 + Math.floor(r() * (W - dw + 1));
+              let ok = 1;
+              for (let e = 0; e < dw; e++) ok &= !!at(p + e, s - 1) & !!at(p + e, s + 1);
+              if (ok) break;
+            }
+            for (let e = 0; e < dw; e++)
+              for (let o = -1; o < 2; o++) if (!at(p + e, s + o)) put(p + e, s + o, dh);
+          }
+        }
+      };
+      split(1, 1, w - 1, d - 1);
+    } else if (t < 0.82) {
+      // the same room, over and over
+      const S = 6,
+        nx = Math.max(1, Math.floor((w - 1) / S)),
+        nz = Math.max(1, Math.floor((d - 1) / S)),
+        h = 5 + Math.floor(r() * 2);
+      const X = (n) => (n === nx ? w - 1 : 1 + n * S),
+        Z = (n) => (n === nz ? d - 1 : 1 + n * S);
+      for (let j = 0; j < nz; j++)
+        for (let i = 0; i < nx; i++) {
+          const x0 = X(i),
+            z0 = Z(j),
+            x1 = i === nx - 1 ? w - 1 : X(i + 1) - 1,
+            z1 = j === nz - 1 ? d - 1 : Z(j + 1) - 1;
+          fill(x0, z0, x1, z1, h);
+          rooms.push([x0, z0, x1, z1]);
+          if (i < nx - 1) {
+            put(x1, z0 + 1, 5);
+            put(x1, z0 + 2, 5);
+          }
+          if (j < nz - 1 && (i === 0 || r() < 0.55)) {
+            put(x0 + 1, z1, 5);
+            put(x0 + 2, z1, 5);
+          }
+        }
+    } else if (t < 0.92) {
+      // forest of columns
+      fill(1, 1, w - 1, d - 1, 14);
+      rooms.push([1, 1, w - 1, d - 1]);
+      for (let z = 5; z < d - 4; z += 7) for (let x = 5; x < w - 4; x += 7) fill(x, z, x + 2, z + 2, 0);
+    } else {
+      // one room, nothing in it
+      fill(1, 1, w - 1, d - 1, 18);
+      rooms.push([1, 1, w - 1, d - 1]);
+    }
+
+    // doors out to the halls on all four sides
+    for (let s = 0; s < 4; s++) {
+      const L = s < 2 ? w : d;
+      for (let n = 1 + (r() < 0.55 ? 1 : 0) + (L > 34 ? 1 : 0); n--;) {
+        const c = (p, k) => (s === 0 ? [p, k] : s === 1 ? [p, d - 1 - k] : s === 2 ? [k, p] : [w - 1 - k, p]);
+        let p = 2;
+        for (let q = 0; q < 24; q++) {
+          p = 1 + Math.floor(r() * (L - 3));
+          if (at(...c(p, 1)) && at(...c(p + 1, 1))) break;
+        }
+        for (let e = 0; e < 2; e++)
+          for (let k = 0; k < 6; k++) {
+            const [x, z] = c(p + e, k);
+            if (at(x, z)) break;
+            put(x, z, 5);
+          }
+      }
+    }
+    rooms.forEach((m, n) => {
+      const big = (m[2] - m[0]) * (m[3] - m[1]) > 500;
+      if (r() < (big ? 0.6 : 0.075)) {
+        const x = m[0] + r() * (m[2] - m[0] - 1) + 0.5,
+          z = m[1] + r() * (m[3] - m[1] - 1) + 0.5;
+        if (at(Math.floor(x), Math.floor(z)))
+          g.items.push({ id: g.key + ':' + g.v + ':' + n, x: g.x + x, z: g.z + z, r: r() * 6.28 });
+      }
+    });
+    g.rooms = rooms;
+  }
+
+  const okey = (x, z) => (x + 32768) * 65536 + (z + 32768);
+  function regionAt(x, z) {
+    if (last && x >= last.x && z >= last.z && x < last.x + last.w && z < last.z + last.d) return last;
+    const i = find(0, x),
+      j = find(1, z),
+      hx = x < line(0, i).p + line(0, i).w,
+      hz = z < line(1, j).p + line(1, j).w;
+    return (last = region(i, j, hx && hz ? 0 : hx ? 1 : hz ? 2 : 3));
+  }
+  function cell(x, z) {
+    if (overrides.size) {
+      const o = overrides.get(okey(x, z));
+      if (o !== undefined) return o;
+    }
+    const g = regionAt(x, z);
+    return g.a[(z - g.z) * g.w + (x - g.x)];
+  }
+  const open = (x, z) => cell(Math.floor(x), Math.floor(z)) > 0;
+
+  /* ---- meshing ---- */
+  function build(cx, cz) {
+    const P = [],
+      N = [],
+      I = [],
+      x0 = cx * CH,
+      z0 = cz * CH,
+      S = CH + 2,
+      H = new Uint8Array(S * S);
+    for (let z = 0; z < S; z++)
+      for (let x = 0; x < S; x++) {
+        const c = (H[z * S + x] = cell(x0 + x - 1, z0 + z - 1));
+        if (x && z && x <= CH && z <= CH) texData[((z0 + z - 1) & 255) * TEX + ((x0 + x - 1) & 255)] = c;
+      }
+    const at = (x, z) => H[(z + 1) * S + x + 1];
+    const quad = (a, b, c, d, n) => {
+      const v = P.length / 3;
+      P.push(...a, ...b, ...c, ...d);
+      for (let k = 0; k < 4; k++) N.push(...n);
+      I.push(v, v + 1, v + 2, v, v + 2, v + 3);
+    };
+    // floors and ceilings, runs merged into rectangles
+    for (const top of [0, 1]) {
+      let open_ = [];
+      const flush = (q) => {
+        const y = top ? q.k / 2 : 0;
+        quad(
+          [x0 + q.a, y, z0 + q.z],
+          [x0 + q.b, y, z0 + q.z],
+          [x0 + q.b, y, z0 + q.e],
+          [x0 + q.a, y, z0 + q.e],
+          [0, top ? -1 : 1, 0],
+        );
+      };
+      for (let z = 0; z <= CH; z++) {
+        const cur = [];
+        if (z < CH)
+          for (let x = 0; x < CH;) {
+            const k = at(x, z) && (top ? at(x, z) : 1);
+            let e = x + 1;
+            while (e < CH && (at(e, z) && (top ? at(e, z) : 1)) === k) e++;
+            if (k) {
+              const m = open_.findIndex((q) => q.a === x && q.b === e && q.k === k);
+              if (m >= 0) {
+                const q = open_.splice(m, 1)[0];
+                q.e = z + 1;
+                cur.push(q);
+              } else cur.push({ a: x, b: e, k, z, e: z + 1 });
+            }
+            x = e;
+          }
+        open_.forEach(flush);
+        open_ = cur;
+      }
+    }
+    // walls and lintels
+    for (const [nx, nz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ])
+      for (let u = 0; u < CH; u++) {
+        let run = null;
+        const flush = () => {
+          if (!run) return;
+          const { s, e, lo, hi } = run,
+            n = [-nx, 0, -nz];
+          if (nx) {
+            const X = x0 + u + (nx > 0 ? 1 : 0);
+            quad([X, lo, z0 + s], [X, lo, z0 + e], [X, hi, z0 + e], [X, hi, z0 + s], n);
+          } else {
+            const Z = z0 + u + (nz > 0 ? 1 : 0);
+            quad([x0 + s, lo, Z], [x0 + e, lo, Z], [x0 + e, hi, Z], [x0 + s, hi, Z], n);
+          }
+          run = null;
+        };
+        for (let v = 0; v < CH; v++) {
+          const x = nx ? u : v,
+            z = nx ? v : u,
+            h = at(x, z),
+            m = at(x + nx, z + nz);
+          if (h && m < h) {
+            if (run && run.lo === m / 2 && run.hi === h / 2) run.e = v + 1;
+            else {
+              flush();
+              run = { s: v, e: v + 1, lo: m / 2, hi: h / 2 };
+            }
+          } else flush();
+        }
+        flush();
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    g.setIndex(I);
+    if (P.length) g.computeBoundingSphere();
+    tex.needsUpdate = true;
+    return g;
+  }
+
+  function update(px, pz, budget) {
+    const cx = Math.floor(px / CH),
+      cz = Math.floor(pz / CH),
+      want = [];
+    for (let z = -RAD; z <= RAD; z++)
+      for (let x = -RAD; x <= RAD; x++) {
+        const k = cx + x + ',' + (cz + z),
+          c = chunks.get(k);
+        if (!c || c.dirty) want.push([x * x + z * z - (c ? 1.5 : 0), cx + x, cz + z, k]);
+      }
+    want.sort((a, b) => a[0] - b[0]);
+    for (const [, x, z, k] of want.slice(0, budget)) {
+      const old = chunks.get(k);
+      if (old) {
+        scene.remove(old.m);
+        old.m.geometry.dispose();
+      }
+      const m = new THREE.Mesh(build(x, z), mat);
+      m.matrixAutoUpdate = false;
+      m.visible = !!m.geometry.index.count;
+      scene.add(m);
+      chunks.set(k, { m, x, z });
+    }
+    if (chunks.size > 70)
+      for (const [k, c] of chunks)
+        if (Math.abs(c.x - cx) > RAD + 1 || Math.abs(c.z - cz) > RAD + 1) {
+          scene.remove(c.m);
+          c.m.geometry.dispose();
+          chunks.delete(k);
+        }
+    if (regions.size > 260)
+      for (const [k, g] of regions)
+        if (Math.abs(g.x + g.w / 2 - px) > 260 || Math.abs(g.z + g.d / 2 - pz) > 260) {
+          regions.delete(k);
+          if (last === g) last = null;
+        }
+    return want.length;
+  }
+  function dirty(x0, z0, x1, z1) {
+    for (let z = Math.floor((z0 - 1) / CH); z <= Math.floor((z1 + 1) / CH); z++)
+      for (let x = Math.floor((x0 - 1) / CH); x <= Math.floor((x1 + 1) / CH); x++) {
+        const c = chunks.get(x + ',' + z);
+        if (c) c.dirty = true;
+      }
+  }
+  // rearrange a block: same outline, different rooms
+  function shift(g) {
+    versions.set(g.key, g.v + 1);
+    regions.delete(g.key);
+    last = null;
+    for (const [k, o] of [...overrides]) {
+      const x = Math.floor(k / 65536) - 32768,
+        z = (k % 65536) - 32768;
+      if (x >= g.x && z >= g.z && x < g.x + g.w && z < g.z + g.d) overrides.delete(k);
+    }
+    dirty(g.x, g.z, g.x + g.w, g.z + g.d);
+  }
+  function setCells(list, v) {
+    for (const [x, z] of list) {
+      if (v === null) overrides.delete(okey(x, z));
+      else overrides.set(okey(x, z), v);
+      dirty(x, z, x, z);
+    }
+  }
+
+  /* ---- queries ---- */
+  // straight line of open floor between two points
+  function los(ax, az, bx, bz) {
+    let x = Math.floor(ax),
+      z = Math.floor(az);
+    const ex = Math.floor(bx),
+      ez = Math.floor(bz),
+      dx = bx - ax,
+      dz = bz - az;
+    const sx = Math.sign(dx),
+      sz = Math.sign(dz),
+      ix = dx ? Math.abs(1 / dx) : 1e9,
+      iz = dz ? Math.abs(1 / dz) : 1e9;
+    let tx = dx ? (sx > 0 ? x + 1 - ax : ax - x) * ix : 1e9,
+      tz = dz ? (sz > 0 ? z + 1 - az : az - z) * iz : 1e9;
+    for (let n = 0; n < 200; n++) {
+      if (!cell(x, z)) return false;
+      if (x === ex && z === ez) return true;
+      if (tx < tz) {
+        x += sx;
+        tx += ix;
+      } else {
+        z += sz;
+        tz += iz;
+      }
+      if (Math.min(tx, tz) > 1 + ix + iz) return true;
+    }
+    return false;
+  }
+  function ray(x, y, z, dx, dy, dz, max) {
+    let cx = Math.floor(x),
+      cz = Math.floor(z),
+      h = cell(cx, cz) / 2;
+    const sx = Math.sign(dx),
+      sz = Math.sign(dz),
+      ix = dx ? Math.abs(1 / dx) : 1e9,
+      iz = dz ? Math.abs(1 / dz) : 1e9;
+    let tx = dx ? (sx > 0 ? cx + 1 - x : x - cx) * ix : 1e9,
+      tz = dz ? (sz > 0 ? cz + 1 - z : z - cz) * iz : 1e9;
+    for (let n = 0; n < 300; n++) {
+      const t = Math.min(tx, tz, max),
+        yy = y + dy * t;
+      if (yy < 0) return { t: -y / dy, n: [0, 1, 0] };
+      if (yy > h) return { t: Math.max(0, (h - y) / dy), n: [0, -1, 0] };
+      if (t >= max) return { t: max, n: [-dx, 0, -dz], miss: true };
+      const alongX = tx < tz;
+      if (alongX) {
+        cx += sx;
+        tx += ix;
+      } else {
+        cz += sz;
+        tz += iz;
+      }
+      h = cell(cx, cz) / 2;
+      if (yy > h) return { t, n: alongX ? [-sx, 0, 0] : [0, 0, -sz] };
+    }
+    return { t: max, n: [0, 1, 0], miss: true };
+  }
+  // breadth-first distance field around a point; used for chasing and for placing things
+  const Q = new Int32Array(1 << 17);
+  function field(tx, tz, R) {
+    const n = R * 2 + 1,
+      x0 = Math.floor(tx) - R,
+      z0 = Math.floor(tz) - R,
+      D = new Int16Array(n * n).fill(-1),
+      O = new Uint8Array(n * n);
+    let a = 0,
+      b = 0,
+      count = 0;
+    Q[b++] = R * n + R;
+    D[R * n + R] = 0;
+    while (a < b) {
+      const c = Q[a++],
+        x = c % n,
+        z = (c - x) / n;
+      count++;
+      for (let k = 0; k < 4; k++) {
+        const X = x + (k === 0) - (k === 1),
+          Z = z + (k === 2) - (k === 3);
+        if (X < 0 || Z < 0 || X >= n || Z >= n) continue;
+        const m = Z * n + X;
+        if (O[m]) continue;
+        O[m] = 1;
+        if (D[m] < 0 && cell(x0 + X, z0 + Z)) {
+          D[m] = D[c] + 1;
+          Q[b++] = m;
+        }
+      }
+    }
+    return {
+      x0,
+      z0,
+      n,
+      D,
+      count,
+      at(x, z) {
+        x = Math.floor(x) - x0;
+        z = Math.floor(z) - z0;
+        return x < 0 || z < 0 || x >= n || z >= n ? -1 : D[z * n + x];
+      },
+    };
+  }
+  // follow a field downhill, cutting corners where the way is clear
+  function descend(f, x, z) {
+    let cx = Math.floor(x),
+      cz = Math.floor(z),
+      d = f.at(cx, cz);
+    if (d <= 0) return null;
+    let best = null;
+    for (let k = 0; k < 9 && d > 0; k++) {
+      let nx = cx,
+        nz = cz,
+        nd = d;
+      for (const [a, b] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        const e = f.at(cx + a, cz + b);
+        if (e >= 0 && e < nd) {
+          nd = e;
+          nx = cx + a;
+          nz = cz + b;
+        }
+      }
+      if (nd === d) break;
+      cx = nx;
+      cz = nz;
+      d = nd;
+      const gx = cx + 0.5 - x,
+        gz = cz + 0.5 - z,
+        l = Math.hypot(gx, gz) || 1,
+        ox = (-gz / l) * 0.34,
+        oz = (gx / l) * 0.34;
+      if (
+        k === 0 ||
+        (los(x + ox, z + oz, cx + 0.5 + ox, cz + 0.5 + oz) &&
+          los(x - ox, z - oz, cx + 0.5 - ox, cz + 0.5 - oz))
+      )
+        best = [cx + 0.5, cz + 0.5];
+      else break;
+    }
+    return best;
+  }
+  function collide(p, r) {
+    // push a circle out of wall cells
+    for (let k = 0; k < 2; k++)
+      for (let z = Math.floor(p.z - r); z <= Math.floor(p.z + r); z++)
+        for (let x = Math.floor(p.x - r); x <= Math.floor(p.x + r); x++) {
+          if (cell(x, z)) continue;
+          const qx = Math.max(x, Math.min(p.x, x + 1)),
+            qz = Math.max(z, Math.min(p.z, z + 1)),
+            dx = p.x - qx,
+            dz = p.z - qz,
+            d = Math.hypot(dx, dz);
+          if (d >= r) continue;
+          if (d > 1e-5) {
+            p.x += (dx / d) * (r - d);
+            p.z += (dz / d) * (r - d);
+          } else {
+            const l = p.x - x,
+              u = p.z - z,
+              m = Math.min(l, 1 - l, u, 1 - u);
+            if (m === l) p.x = x - r;
+            else if (m === 1 - l) p.x = x + 1 + r;
+            else if (m === u) p.z = z - r;
+            else p.z = z + 1 + r;
+          }
+        }
+  }
+  function nearby(x, z, R) {
+    // batteries lying around
+    const out = [],
+      a = find(0, x - R),
+      b = find(0, x + R),
+      c = find(1, z - R),
+      d = find(1, z + R);
+    for (let i = a; i <= b; i++)
+      for (let j = c; j <= d; j++)
+        for (const t of region(i, j, 3).items)
+          if (!picked.has(t.id) && Math.hypot(t.x - x, t.z - z) < R && open(t.x, t.z)) out.push(t);
+    return out;
+  }
+  function init(sc, material) {
+    scene = sc;
+    mat = material;
+    tex = new THREE.DataTexture(texData, TEX, TEX, THREE.RedFormat, THREE.UnsignedByteType);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.magFilter = tex.minFilter = THREE.NearestFilter;
+    tex.unpackAlignment = 1;
+    return tex;
+  }
+  function reset(s) {
+    seed = s | 0;
+    if (chunks)
+      for (const c of chunks.values()) {
+        scene.remove(c.m);
+        c.m.geometry.dispose();
+      }
+    lines = new Map();
+    regions = new Map();
+    versions = new Map();
+    overrides = new Map();
+    chunks = new Map();
+    last = null;
+    picked.clear();
+  }
+  return {
+    init,
+    reset,
+    update,
+    cell,
+    open,
+    regionAt,
+    region,
+    shift,
+    setCells,
+    los,
+    ray,
+    field,
+    descend,
+    collide,
+    nearby,
+    picked,
+    rng,
+    line,
+    get regions() {
+      return regions;
+    },
+  };
+})();
+    </script>
+    <script>
+/* All shading is custom: one hand torch, one bounce, a shadow map, and the camcorder. */
+const GLSL = (() => {
+  const util = `
+  #define tex0(s,u) textureLod(s,u,0.)
+  float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
+  float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+  float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+  float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+  `;
+  // torch: position, axis, colour*power, shadow map
+  const light = `
+  uniform vec3 uLP,uLD,uLC,uBP,uBN,uBC,uRP,uEye;
+  uniform float uRI,uLcd;
+  uniform mat4 uLM;
+  uniform sampler2D uSh;
+  float lin(float d,float n,float f){return 2.*n*f/(f+n-(2.*d-1.)*(f-n));}
+  float cookie(vec3 v){
+    float a=acos(clamp(dot(v,uLD),-1.,1.));
+    float hot=exp(-a*a*70.)*1.9;
+    float body=smoothstep(.41,.29,a)*.62;
+    float ring=exp(-pow((a-.31)*24.,2.))*.16;
+    float spill=pow(max(0.,1.-a/1.1),1.7)*.13;
+    return hot+body+ring+spill;
+  }
+  float falloff(float d){return 1./(.42+.052*d*d);}
+  float shadowTap(vec2 uv,float z){return step(z,lin(tex0(uSh,uv).x,.05,70.));}
+  float shadow(vec3 p,float bias,float jit){
+    vec4 q=uLM*vec4(p,1.);if(q.w<.05)return 0.;
+    vec2 uv=q.xy/q.w*.5+.5;if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return 0.;
+    float z=q.w-bias-q.w*.004,s=0.;
+    for(int i=0;i<6;i++){float a=(float(i)+jit)*2.4,r=sqrt((float(i)+.5)/6.)*.0022;s+=shadowTap(uv+vec2(cos(a),sin(a))*r,z);}
+    return s/6.;
+  }
+  float shadow1(vec3 p){
+    vec4 q=uLM*vec4(p,1.);if(q.w<.05)return 0.;
+    vec2 uv=q.xy/q.w*.5+.5;if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return 0.;
+    return shadowTap(uv,q.w-.04);
+  }
+  vec3 shade(vec3 P,vec3 G,vec3 N,vec3 alb,float ao,float spec,float gloss,float jit){
+    vec3 V=normalize(uEye-P),c=vec3(0);
+    vec3 L=uLP-P;float d=length(L);L/=d;
+    float k=cookie(-L)*falloff(d);
+    if(k>.0002){
+      float s=shadow(P+G*.03,.03,jit);
+      vec3 H=normalize(L+V);
+      float fr=.04+.96*pow(1.-max(dot(H,V),0.),5.);
+      float sp=pow(max(dot(N,H),0.),gloss)*(gloss+8.)*.04*spec*(.35+fr*6.);
+      c+=uLC*k*s*(alb*max(dot(N,L),0.)+sp*max(dot(G,L),0.)*4.);
+    }
+    vec3 B=uBP-P;float b2=dot(B,B);B/=sqrt(b2);
+    c+=uBC*alb*ao*(max(dot(N,B),0.)*.85+.15)*(max(dot(-B,uBN),0.)*.8+.2)/(1.6+b2);
+    vec3 R=uRP-P;float r2=dot(R,R);
+    c+=vec3(1.,.03,.015)*uRI*alb*max(dot(N,R/sqrt(r2)),0.)/(.05+r2)*.012;
+    vec3 E=uEye-P;float e2=dot(E,E);
+    c+=vec3(.55,.75,1.)*uLcd*alb*ao*(max(dot(N,E/sqrt(e2)),0.)*.7+.3)/(.5+e2);
+    return c;
+  }`;
+
+  const worldVS = `varying vec3 vP,vN;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
+  const worldFS =
+    util +
+    light +
+    `
+  varying vec3 vP,vN;uniform sampler2D uCells;uniform float uTime;
+  float H(vec2 c){return floor(tex0(uCells,(c+.5)/256.).x*255.+.5)*.5;}
+  // box-filtered tile grid: 1 on tile, 0 on grout, correct average far away
+  float grid(vec2 p,vec2 w,float n){w=max(w,1e-4);vec2 a=p+.5*w,b=p-.5*w;vec2 i=(floor(a)+min(fract(a)*n,1.)-floor(b)-min(fract(b)*n,1.))/(n*w);return (1.-i.x)*(1.-i.y);}
+  float occ(float d){d=clamp(1.-d,0.,1.);return d*d*.62;}
+  void main(){
+    vec3 G=normalize(vN);if(dot(G,uEye-vP)<0.)G=-G;
+    vec3 T,B;vec2 uv;float ts,ao=1.;
+    if(abs(G.y)>.5){
+      T=vec3(1,0,0);B=vec3(0,0,1);uv=vP.xz;ts=.5;
+      vec2 c=floor(vP.xz),f=vP.xz-c;float up=G.y<0.?vP.y-.01:.01;
+      float l=step(H(c+vec2(-1,0)),up),r=step(H(c+vec2(1,0)),up),u=step(H(c+vec2(0,-1)),up),d=step(H(c+vec2(0,1)),up);
+      ao*=1.-l*occ(f.x);ao*=1.-r*occ(1.-f.x);ao*=1.-u*occ(f.y);ao*=1.-d*occ(1.-f.y);
+      vec2 q=step(.5,f)*2.-1.;float cn=step(H(c+q),up)*(1.-max(q.x<0.?l:r,q.y<0.?u:d));
+      ao*=1.-cn*occ(length(q*.5+.5-f));
+    }else{
+      T=abs(G.x)>.5?vec3(0,0,1):vec3(1,0,0);B=vec3(0,1,0);uv=vec2(dot(vP,T),vP.y);ts=.25;
+      vec2 fc=floor(vP.xz+G.xz*.5),t2=T.xz;float h=H(fc),f=fract(uv.x);
+      ao*=1.-occ(vP.y);ao*=1.-occ(h-vP.y);
+      ao*=1.-step(H(fc-t2),vP.y)*occ(f);ao*=1.-step(H(fc+t2),vP.y)*occ(1.-f);
+    }
+    vec2 p=uv/ts,id=floor(p),f=fract(p),w=fwidth(p);
+    float near=1.-smoothstep(.15,.7,max(w.x,w.y));
+    float gn=ts/.0085;
+    float g=grid(p+.5/gn,w,gn);
+    float r=h21(id+floor(vP.y*.01)+G.xz*17.),r2=h21(id*1.7+9.1);
+    float tone=.80+(r-.5)*.05*near-step(.985,r2)*.07*near;
+    float grime=vn(uv*.7+G.xz*31.)*vn(uv*2.3+7.);
+    tone-=grime*.10;
+    vec3 alb=mix(vec3(.30,.295,.285),vec3(tone)*vec3(1.,.995,.975),g);
+    alb*=mix(1.,.86,(1.-ao)*vn(uv*5.));
+    // pillowed edges and slightly uneven setting
+    vec2 e=(smoothstep(.07,0.,f)-smoothstep(.93,1.,f))*(1.-smoothstep(.03,.13,w));
+    vec2 tilt=(vec2(r,r2)-.5)*.035-e*.22;
+    vec3 N=normalize(G+(T*tilt.x+B*tilt.y)*near);
+    float jit=h21(gl_FragCoord.xy+fract(uTime)*61.)*6.28;
+    vec3 c=shade(vP,G,N,alb,ao*ao,.14*g*(.6+.8*r2),26.,jit);
+    gl_FragColor=vec4(c*mix(1.,ao,.45),1.);
+  }`;
+
+  const objVS = `attribute vec3 color;varying vec3 vP,vN,vC,vL;void main(){vL=position;vC=color;vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
+  const objFS =
+    util +
+    light +
+    `
+  varying vec3 vP,vN,vC,vL;uniform float uTime,uSpec,uGloss,uTile,uGone,uRough;
+  void main(){
+    if(uGone>0.){float n=vn(vL.xy*9.+uTime*6.)*.6+vn(vL.zy*23.-uTime*9.)*.4;if(n<uGone)discard;}
+    vec3 G=normalize(vN),N=G;
+    vec3 alb=vC;
+    if(uTile>0.){ // built out of the same tile as the walls
+      vec3 a=abs(G);vec2 q=a.y>a.x&&a.y>a.z?vL.xz:a.x>a.z?vL.zy:vL.xy;q/=.055;
+      vec2 f=abs(fract(q)-.5),w=fwidth(q);float l=max(smoothstep(.5-.05-w.x,.5,f.x),smoothstep(.5-.05-w.y,.5,f.y));
+      l*=1.-smoothstep(.3,.9,max(w.x,w.y));
+      alb*=mix(1.,.42,l);alb*=.93+.1*h21(floor(q));
+      N=normalize(N+(vec3(h21(floor(q)),h21(floor(q)+3.),h21(floor(q)+7.))-.5)*.10);
+    }
+    if(uRough>0.){float s=26.;N=normalize(N+(vec3(vn(vL.xy*s+vL.z*9.),vn(vL.yz*s+vL.x*9.),vn(vL.zx*s+vL.y*9.))-.5)*uRough);}
+    alb*=mix(.30,1.,smoothstep(.0,.85,abs(dot(G,normalize(uEye-vP)))));
+    float jit=h21(gl_FragCoord.xy+fract(uTime)*61.)*6.28;
+    gl_FragColor=vec4(shade(vP,G,N,alb,.8,uSpec*mix(1.,smoothstep(.02,.4,alb.g),uTile),uGloss,jit),1.);
+  }`;
+
+  const dustVS =
+    util +
+    light +
+    `
+  uniform float uTime,uPx,uFocus;varying float vI;varying vec3 vCol;
+  void main(){
+    float s=h31(position*7.+3.);
+    vec3 dr=vec3(sin(uTime*.13+s*40.)*.35,uTime*-.018*(s+.3)+sin(uTime*.21+s*20.)*.12,cos(uTime*.11+s*33.)*.35);
+    vec3 p=mod(position+dr-uEye,4.6)-2.3+uEye;
+    vec4 mv=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
+    float z=max(-mv.z,.01);
+    vec3 L=p-uLP;float d=length(L);
+    float k=cookie(L/d)*falloff(d)*shadow1(p);
+    float r=(.0014+.0028*s*s*s)*uPx/z,blur=abs(1./z-1./uFocus)*uPx*.0045;
+    float R=clamp(r+blur,1.1,uPx*.022);
+    vI=k*min(1.,r*r/(R*R)*2.2)*(.35+s)*smoothstep(.16,.5,z)*smoothstep(2.3,1.7,z);vCol=uLC;
+    if(k<.002)gl_Position=vec4(2,2,2,1);
+    gl_PointSize=R*2.;
+  }`;
+  const dustFS = `varying float vI;varying vec3 vCol;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vCol*vI*smoothstep(1.,.45,r)*.42,1.);}`;
+  const ledVS = `varying vec2 vU;uniform float uSize;void main(){vU=position.xy;vec4 m=viewMatrix*modelMatrix*vec4(0,0,0,1);float s=uSize*(1.+.05*-m.z);m.xy+=position.xy*s;gl_Position=projectionMatrix*m;}`;
+  const ledFS = `varying vec2 vU;uniform float uRI,uW;void main(){float r=length(vU);float a=exp(-r*r*60.)*9.+exp(-r*5.)*.35*smoothstep(1.,.4,r);gl_FragColor=vec4(mix(vec3(1.,.06,.03)*uRI,vec3(1.,.93,.8)*uW,step(.001,uW))*a,1.);}`;
+
+  const fsVS = `varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
+  // march the beam through the air, testing the shadow map at every step
+  const volFS =
+    util +
+    light +
+    `
+  varying vec2 vUv;uniform sampler2D uDepth;uniform mat4 uInv;uniform float uTime,uHaze;uniform vec3 uFwd;
+  void main(){
+    vec4 a=uInv*vec4(vUv*2.-1.,1.,1.);vec3 rd=normalize(a.xyz/a.w-uEye);
+    float z=lin(tex0(uDepth,vUv).x,.05,140.)/max(dot(rd,uFwd),.05);
+    float tm=min(z,17.),j=h21(gl_FragCoord.xy+fract(uTime*.37)*97.);vec3 s=vec3(0);float pt=0.;
+    for(int i=0;i<18;i++){
+      float u=(float(i)+j)/18.,t=tm*u*u,dt=t-pt;pt=t;
+      vec3 p=uEye+rd*t,L=p-uLP;float d=length(L);
+      float k=cookie(L/max(d,.001))/(.5+.16*d*d);
+      if(k<.001)continue;
+      vec3 q=p*1.15+vec3(uTime*.05,-uTime*.03,uTime*.04);
+      float n=.55+.45*sin(q.x*2.1+sin(q.z*1.7+q.y))*sin(q.y*2.7+sin(q.x*1.3))+.25*sin(q.z*4.1+q.x*3.);
+      float ph=.55+.45*pow(max(dot(L/max(d,.001),rd),0.),3.);
+      s+=k*max(n,.12)*shadow1(p)*dt*ph;
+    }
+    gl_FragColor=vec4(s*uLC*uHaze*.027,1.);
+  }`;
+  // lens: depth-aware defocus, then add the beam
+  const lensFS =
+    util +
+    `
+  varying vec2 vUv;uniform sampler2D uCol,uDepth,uVol;uniform float uFocus,uDef,uAsp,uTime,uZoomK;
+  float lin(float d){return 2.*.05*140./(140.05-(2.*d-1.)*139.95);}
+  float coc(vec2 u){float z=lin(tex0(uDepth,u).x);return clamp(abs(1./z-1./uFocus)*.0085*uZoomK+uDef,0.,.03);}
+  void main(){
+    float c=coc(vUv);vec3 s=tex0(uCol,vUv).rgb;float w=1.;
+    if(c>.0009){float j=h21(gl_FragCoord.xy+fract(uTime)*53.)*6.28;
+      for(int i=0;i<22;i++){float a=float(i)*2.39996+j,r=sqrt((float(i)+.5)/22.);vec2 u=vUv+vec2(cos(a)/uAsp,sin(a))*r*c;
+        float k=smoothstep(0.,1.,coc(u)/(r*c+1e-5)+.15);s+=min(tex0(uCol,u).rgb,vec3(6.))*k;w+=k;}}
+    vec2 e=vec2(.0016,.0016);
+    vec3 v=(tex0(uVol,vUv+e).rgb+tex0(uVol,vUv-e).rgb+tex0(uVol,vUv+vec2(e.x,-e.y)).rgb+tex0(uVol,vUv+vec2(-e.x,e.y)).rgb)*.25;
+    gl_FragColor=vec4(s/w+v,1.);
+  }`;
+  // sensor, tape and on-screen display
+  const tapeFS =
+    util +
+    `
+  varying vec2 vUv;uniform sampler2D uImg,uHud;uniform float uAsp,uTime,uG,uSt,uExp,uGain,uFade,uRoll,uCut,uK;uniform vec2 uRes;
+  vec2 lens(vec2 u){vec2 p=(u-.5)*vec2(uAsp,1.);float m=(uAsp*uAsp+1.)*.25,r=dot(p,p);p*=(1.+uK*r)/(1.+uK*m);return p/vec2(uAsp,1.)+.5;}
+  vec3 img(vec2 u){u=clamp(u,.002,.998);vec2 d=(u-.5)*.0032*(1.+uG*5.);return vec3(tex0(uImg,u+d).r,tex0(uImg,u).g,tex0(uImg,u-d).b);}
+  void main(){
+    vec2 u=vUv;float fr=floor(uTime*30.),ln=floor(u.y*270.);
+    u.y=fract(u.y+uRoll);
+    float g=uG;
+    float lj=h21(vec2(ln,fr));
+    u.x+=(lj-.5)*(.0009+g*g*.05*step(.45,h21(vec2(floor(ln/7.),fr*.5))));
+    float by=fract(uTime*.21),bd=smoothstep(.09,0.,abs(u.y-by))*smoothstep(.08,.5,g);
+    u.x+=bd*(lj-.35)*.16;
+    float bl=0.;vec2 bs=vec2(floor(26.*uAsp),26.);
+    if(g>.12){float tk=floor(uTime*11.);vec2 b=floor(u*bs);float hb=h21(b*vec2(1.,3.1)+tk)*.6+h21(floor(b/vec2(5.,2.))+tk*1.3)*.6;
+      if(hb<g*.46){bl=1.;u+=(vec2(h21(b+tk),h21(b-tk))-.5)*vec2(.22,.05)*g;if(h21(b+tk*2.)<.4)u=(floor(u*bs*3.)+.5)/(bs*3.);}}
+    vec2 q=lens(u);
+    vec3 c=img(q);
+    // edge enhancement, the hard halo of a cheap sensor
+    vec2 px=1.35/uRes;
+    vec3 n=tex0(uImg,q+vec2(px.x,0)).rgb+tex0(uImg,q-vec2(px.x,0)).rgb+tex0(uImg,q+vec2(0,px.y)).rgb+tex0(uImg,q-vec2(0,px.y)).rgb;
+    c=max(c+(c-n*.25)*.45,0.);
+    // bloom from the mip chain
+    vec3 b=vec3(0);for(int i=0;i<4;i++){float a=float(i)*1.57+h21(gl_FragCoord.xy+fr)*1.57;vec2 o=vec2(cos(a)/uAsp,sin(a));b+=textureLod(uImg,q+o*.012,3.6).rgb+textureLod(uImg,q+o*.045,5.2).rgb*.8;}
+    c+=b*.028;
+    c*=uExp;
+    c=1.-exp(-c*1.35);c=pow(c,vec3(.80));c=mix(c,c*c*(3.-2.*c),.62);
+    float Y=dot(c,vec3(.3,.59,.11));c=mix(vec3(Y),c,.86);
+    c=mix(c,c*vec3(.93,1.,1.07),1.-smoothstep(.0,.35,Y));
+    // sensor noise climbs with gain
+    float t=fract(uTime*7.13)*100.;vec2 gp=floor(vUv*uRes/1.35);
+    float gr=h21(gp+t)-.5,g2=h21(floor(gp*.5)+t*1.7)-.5;
+    vec3 cn=vec3(h21(floor(gp*.34)+t),h21(floor(gp*.34)+t+9.),h21(floor(gp*.34)+t+21.))-.5;
+    float amt=.035+uGain*.10;
+    c+=(gr*.75+g2*.55)*amt*(1.15-Y*.75)+cn*uGain*.055*(1.-Y);
+    c+=uGain*.010;
+    c*=.965+.035*sin(vUv.y*uRes.y*3.14159*.5);
+    vec2 v=(vUv-.5)*vec2(1.,.92);c*=1.-smoothstep(.13,.62,dot(v,v)*1.55);
+    if(bl>0.){c=mix(c,floor(c*5.+.5)/5.,.7);c.gb*=mix(vec2(1.),vec2(h21(floor(vUv*bs)+fr),1.),.35);}
+    // on-screen display rides on the signal, so it tears with it
+    float hs=.0016*(1.+g*7.);vec4 h0=tex0(uHud,u);
+    float hr=tex0(uHud,u+vec2(hs,0)).a;
+    c=mix(c,h0.rgb/max(h0.a,.001),h0.a*.93);c.r+=max(0.,hr-h0.a)*.16;
+    // static
+    float sn=h21(floor(vUv*uRes*vec2(.35,.6))+t*3.1),sl=h21(vec2(floor(vUv.y*130.),fr));
+    float sm=clamp(uSt*(.45+sl*1.1)+bd*.7*sn,0.,1.);
+    float drop=step(.9994-g*.03,h21(vec2(floor(vUv.y*270.),fr*1.3)))*step(h21(vec2(floor(vUv.x*14.),ln+fr)),.35);
+    c=mix(c,vec3(sn*sn*.95),sm*step(.25,sn+uSt*.6));c+=drop*(.18+g*.5);
+    c=mix(c,vec3(.02,.03,.22)+sn*.03,uCut);
+    gl_FragColor=vec4(max(c,0.)*uFade,1.);
+  }`;
+  return { worldVS, worldFS, objVS, objFS, dustVS, dustFS, ledVS, ledFS, fsVS, volFS, lensFS, tapeFS };
+})();
+    </script>
+    <script>
+/* Bodies are sculpted as distance fields at load and turned into meshes (surface nets). */
+const Creatures = (() => {
+  const L = Math.hypot,
+    mix = (a, b, t) => a + (b - a) * t;
+  const smin = (a, b, k) => {
+    const h = Math.max(k - Math.abs(a - b), 0) / k;
+    return Math.min(a, b) - h * h * k * 0.25;
+  };
+  const smax = (a, b, k) => -smin(-a, -b, k);
+  const bone = (a, b, r, s) => {
+    const dx = b[0] - a[0],
+      dy = b[1] - a[1],
+      dz = b[2] - a[2],
+      q = dx * dx + dy * dy + dz * dz || 1;
+    return (x, y, z) => {
+      const X = x - a[0],
+        Y = y - a[1],
+        Z = z - a[2];
+      let t = (X * dx + Y * dy + Z * dz) / q;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      return L(X - dx * t, Y - dy * t, Z - dz * t) - (r + (s - r) * t);
+    };
+  };
+  const egg = (c, r) => (x, y, z) => {
+    const X = (x - c[0]) / r[0],
+      Y = (y - c[1]) / r[1],
+      Z = (z - c[2]) / r[2],
+      k = L(X, Y, Z);
+    return (k - 1) * Math.min(r[0], r[1], r[2]);
+  };
+
+  function net(f, mn, mx, h, col) {
+    const n = [0, 1, 2].map((k) => Math.ceil((mx[k] - mn[k]) / h) + 1),
+      [nx, ny, nz] = n,
+      V = new Float32Array(nx * ny * nz),
+      id = new Int32Array(nx * ny * nz).fill(-1);
+    const at = (x, y, z) => x + nx * (y + ny * z),
+      P = [],
+      N = [],
+      C = [],
+      I = [];
+    for (let z = 0; z < nz; z++)
+      for (let y = 0; y < ny; y++)
+        for (let x = 0; x < nx; x++) V[at(x, y, z)] = f(mn[0] + x * h, mn[1] + y * h, mn[2] + z * h);
+    const E = [
+        [0, 1],
+        [2, 3],
+        [4, 5],
+        [6, 7],
+        [0, 2],
+        [1, 3],
+        [4, 6],
+        [5, 7],
+        [0, 4],
+        [1, 5],
+        [2, 6],
+        [3, 7],
+      ],
+      v = new Float32Array(8);
+    for (let z = 0; z < nz - 1; z++)
+      for (let y = 0; y < ny - 1; y++)
+        for (let x = 0; x < nx - 1; x++) {
+          let m = 0;
+          for (let k = 0; k < 8; k++) {
+            v[k] = V[at(x + (k & 1), y + ((k >> 1) & 1), z + (k >> 2))];
+            if (v[k] < 0) m |= 1 << k;
+          }
+          if (!m || m === 255) continue;
+          let c = 0,
+            X = 0,
+            Y = 0,
+            Z = 0;
+          for (const [a, b] of E)
+            if (((m >> a) & 1) !== ((m >> b) & 1)) {
+              const t = v[a] / (v[a] - v[b]);
+              X += mix(a & 1, b & 1, t);
+              Y += mix((a >> 1) & 1, (b >> 1) & 1, t);
+              Z += mix(a >> 2, b >> 2, t);
+              c++;
+            }
+          const px = mn[0] + (x + X / c) * h,
+            py = mn[1] + (y + Y / c) * h,
+            pz = mn[2] + (z + Z / c) * h,
+            e = h * 0.6;
+          const gx = f(px + e, py, pz) - f(px - e, py, pz),
+            gy = f(px, py + e, pz) - f(px, py - e, pz),
+            gz = f(px, py, pz + e) - f(px, py, pz - e),
+            l = L(gx, gy, gz) || 1;
+          id[at(x, y, z)] = P.length / 3;
+          P.push(px, py, pz);
+          N.push(gx / l, gy / l, gz / l);
+          C.push(...col(px, py, pz));
+        }
+    for (let z = 1; z < nz - 1; z++)
+      for (let y = 1; y < ny - 1; y++)
+        for (let x = 1; x < nx - 1; x++) {
+          const s = V[at(x, y, z)] < 0;
+          for (const [a, b, c] of [
+            [1, 0, 0],
+            [0, 1, 0],
+            [0, 0, 1],
+          ])
+            if (V[at(x + a, y + b, z + c)] < 0 !== s) {
+              const [ux, uy, uz] = a ? [0, 1, 0] : b ? [0, 0, 1] : [1, 0, 0],
+                [wx, wy, wz] = a ? [0, 0, 1] : b ? [1, 0, 0] : [0, 1, 0];
+              const A = id[at(x, y, z)],
+                B = id[at(x - ux, y - uy, z - uz)],
+                D = id[at(x - ux - wx, y - uy - wy, z - uz - wz)],
+                F = id[at(x - wx, y - wy, z - wz)];
+              if (A < 0 || B < 0 || D < 0 || F < 0) continue;
+              s ? I.push(A, B, D, A, D, F) : I.push(A, D, B, A, F, D);
+            }
+        }
+    return { P, N, C, I };
+  }
+  function geo(...parts) {
+    const P = [],
+      N = [],
+      C = [],
+      I = [];
+    for (const g of parts) {
+      const o = P.length / 3;
+      for (const v of g.P) P.push(v);
+      for (const v of g.N) N.push(v);
+      for (const v of g.C) C.push(v);
+      for (const v of g.I) I.push(v + o);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.setIndex(I);
+    return g;
+  }
+  // tapered rod, for fingers, teeth and claws
+  function rod(a, b, r, s, c, seg = 6) {
+    const A = new THREE.Vector3(...a),
+      D = new THREE.Vector3(...b).sub(A),
+      l = D.length();
+    D.normalize();
+    const g = new THREE.CylinderGeometry(s, r, l, seg, 1),
+      q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), D);
+    g.translate(0, l / 2, 0);
+    g.applyQuaternion(q);
+    g.translate(A.x, A.y, A.z);
+    return part(g, c);
+  }
+  function part(g, c) {
+    const p = g.attributes.position.array,
+      C = [];
+    for (let i = 0; i < p.length; i += 3) C.push(...c);
+    return { P: [...p], N: [...g.attributes.normal.array], C, I: [...g.index.array] };
+  }
+  function box(x, y, z, w, h, d, c) {
+    const g = new THREE.BoxGeometry(w, h, d);
+    g.translate(x, y, z);
+    return part(g, c);
+  }
+  function tube(x, y, z, r, l, c, ax = 'x') {
+    const g = new THREE.CylinderGeometry(r, r, l, 18);
+    if (ax === 'x') g.rotateZ(Math.PI / 2);
+    if (ax === 'z') g.rotateX(Math.PI / 2);
+    g.translate(x, y, z);
+    return part(g, c);
+  }
+
+  /* The Still. Only ever seen frozen, so it is a set of poses. Faces +z. */
+  const poses = [
+    {
+      head: [0.03, 1.79, 0.05],
+      tilt: 0.16,
+      chest: [0, 1.36, 0.01],
+      sh: [1.52, 0],
+      el: [
+        [0.27, 1.22, -0.03],
+        [-0.27, 1.21, -0.02],
+      ],
+      ha: [
+        [0.27, 0.88, 0.06],
+        [-0.28, 0.86, 0.07],
+      ],
+      kn: [
+        [0.1, 0.52, 0.03],
+        [-0.1, 0.52, 0.03],
+      ],
+      ft: [
+        [0.11, 0.05, 0],
+        [-0.11, 0.05, 0.01],
+      ],
+    },
+    {
+      head: [0, 1.76, 0.14],
+      tilt: 0,
+      chest: [0, 1.34, 0.05],
+      sh: [1.5, 0.06],
+      el: [
+        [0.25, 1.42, 0.22],
+        [-0.25, 1.42, 0.22],
+      ],
+      ha: [
+        [0.08, 1.7, 0.27],
+        [-0.08, 1.7, 0.27],
+      ],
+      kn: [
+        [0.1, 0.52, 0.04],
+        [-0.1, 0.52, 0.04],
+      ],
+      ft: [
+        [0.11, 0.05, 0],
+        [-0.11, 0.05, 0],
+      ],
+    },
+    {
+      head: [-0.03, 1.72, 0.22],
+      tilt: -0.22,
+      chest: [0, 1.31, 0.1],
+      sh: [1.47, 0.12],
+      el: [
+        [0.26, 1.38, 0.36],
+        [-0.28, 1.16, 0.02],
+      ],
+      ha: [
+        [0.17, 1.5, 0.72],
+        [-0.32, 0.86, 0.14],
+      ],
+      kn: [
+        [0.1, 0.56, 0.24],
+        [-0.1, 0.5, -0.08],
+      ],
+      ft: [
+        [0.11, 0.05, 0.28],
+        [-0.11, 0.1, -0.36],
+      ],
+    },
+    {
+      head: [0.02, 1.66, 0.34],
+      tilt: 0.1,
+      chest: [0, 1.26, 0.17],
+      sh: [1.41, 0.22],
+      el: [
+        [0.3, 1.42, 0.48],
+        [-0.3, 1.4, 0.5],
+      ],
+      ha: [
+        [0.17, 1.58, 0.86],
+        [-0.15, 1.52, 0.9],
+      ],
+      kn: [
+        [0.11, 0.54, 0.26],
+        [-0.11, 0.48, -0.02],
+      ],
+      ft: [
+        [0.12, 0.05, 0.16],
+        [-0.12, 0.12, -0.36],
+      ],
+    },
+  ];
+  function still(p, open) {
+    const pel = [0, 0.99, 0],
+      [sy, sz] = p.sh,
+      [hx, hy, hz] = p.head,
+      W = [0.7, 0.695, 0.67];
+    const c = Math.cos(p.tilt),
+      s = Math.sin(p.tilt);
+    const B = [
+      bone([0.05, 0.985, 0], [-0.05, 0.985, 0], 0.088, 0.088),
+      bone(pel, [0, 1.16, p.chest[2] * 0.5], 0.08, 0.08),
+      bone([0, 1.16, p.chest[2] * 0.5], [0, sy - 0.1, sz * 0.9 - 0.02], 0.08, 0.092),
+      bone([0.05, sy - 0.08, sz - 0.015], [-0.05, sy - 0.08, sz - 0.015], 0.078, 0.078),
+      bone([0.175, sy, sz], [-0.175, sy, sz], 0.04, 0.04),
+      bone([0, sy + 0.02, sz], [hx * 0.8, hy - 0.1, hz - 0.02], 0.047, 0.042),
+    ];
+    const rods = [];
+    for (const k of [0, 1]) {
+      const m = k ? -1 : 1,
+        S = [0.2 * m, sy, sz],
+        e = p.el[k],
+        h = p.ha[k],
+        H = [0.085 * m, 0.96, 0],
+        n = p.kn[k],
+        f = p.ft[k];
+      B.push(
+        bone(S, e, 0.04, 0.028),
+        bone(e, h, 0.031, 0.02),
+        bone(H, n, 0.068, 0.04),
+        bone(n, f, 0.043, 0.027),
+        bone(f, [f[0] + 0.01 * m, 0.03, f[2] + 0.17], 0.036, 0.026),
+      );
+      const d = [h[0] - e[0], h[1] - e[1], h[2] - e[2]],
+        l = L(...d),
+        D = d.map((v) => v / l),
+        u = Math.abs(D[2]) > 0.75 || D[1] > 0.5 ? [1, 0, 0] : [0, 0, 1];
+      const palm = h.map((v, i) => v + D[i] * 0.085);
+      B.push(bone(h, palm, 0.026, 0.03));
+      for (let q = 0; q < 4; q++) {
+        const o = (q - 1.5) * 0.017,
+          a = palm.map((v, i) => v + u[i] * o),
+          j = a.map((v, i) => v + D[i] * 0.075 + u[i] * o * 0.5),
+          t = j.map((v, i) => v + D[i] * 0.075 + u[i] * o * 0.4 - (i === 1 ? 0.012 : 0));
+        rods.push(rod(a, j, 0.0105, 0.009, W), rod(j, t, 0.009, 0.0045, W));
+      }
+      const o = u.map((v) => v * 0.035 * m);
+      rods.push(
+        rod(
+          h.map((v, i) => v + D[i] * 0.03),
+          h.map((v, i) => v + D[i] * 0.1 + o[i]),
+          0.011,
+          0.006,
+          W,
+        ),
+      );
+    }
+    const local = (x, y, z) => {
+      const X = x - hx,
+        Y = y - hy;
+      return [X * c + Y * s, -X * s + Y * c, z - hz];
+    };
+    const skull = egg([0, 0.02, 0], [0.088, 0.125, 0.105]),
+      jaw = egg([0, -0.075, 0.025], [0.056, 0.062, 0.066]);
+    const s1 = egg([0.036, 0.012, 0.098], [0.022, 0.019, 0.026]),
+      s2 = egg([-0.036, 0.012, 0.098], [0.022, 0.019, 0.026]),
+      mo = egg([0, -0.078 - open * 0.012, 0.088], [0.024, 0.01 + open * 0.034, 0.035]),
+      nose = bone([0, 0.02, 0.092], [0, -0.028, 0.106], 0.009, 0.013);
+    const f = (x, y, z) => {
+      let d = 9;
+      for (const b of B) d = smin(d, b(x, y, z), 0.045);
+      if (y > 1.1 && y < sy - 0.06 && z > -0.1)
+        d += 0.0055 * Math.sin((y - 0.25 * Math.abs(x)) * 105) * Math.min(1, Math.abs(x) * 22);
+      const [X, Y, Z] = local(x, y, z);
+      if (L(X, Y, Z) > 0.4) return d;
+      let h = smin(skull(X, Y, Z), jaw(X, Y, Z), 0.05);
+      h = smin(h, nose(X, Y, Z), 0.02);
+      d = smin(d, h, 0.035);
+      d = smax(d, -s1(X, Y, Z), 0.012);
+      d = smax(d, -s2(X, Y, Z), 0.012);
+      return smax(d, -mo(X, Y, Z), 0.01);
+    };
+    const col = (x, y, z) => {
+      const [X, Y, Z] = local(x, y, z),
+        k = Math.min(1, Math.max(0, Math.min(s1(X, Y, Z), s2(X, Y, Z), mo(X, Y, Z)) / 0.012 - 0.25));
+      return W.map((v) => mix(0.012, v, k));
+    };
+    return geo(net(f, [-0.5, -0.02, -0.52], [0.5, 2.02, 1.06], 0.0165, col), ...rods);
+  }
+
+  /* The Moth. Blind, burnt, four long limbs placed by IK. Faces +z, origin at the spine. */
+  function mothBody() {
+    const K = [0.034, 0.029, 0.027];
+    const B = [
+      bone([0, 0, -0.45], [0, 0.13, -0.12], 0.1, 0.075),
+      bone([0, 0.13, -0.12], [0, 0.1, 0.24], 0.085, 0.15),
+      bone([0.21, 0.05, 0.34], [-0.21, 0.05, 0.34], 0.06, 0.06),
+      bone([0, 0.08, 0.32], [0, 0.1, 0.56], 0.062, 0.046),
+      bone([0.16, -0.02, -0.42], [-0.16, -0.02, -0.42], 0.06, 0.06),
+    ];
+    const skull = egg([0, 0.1, 0.74], [0.088, 0.098, 0.2]),
+      jaw = bone([0, 0.0, 0.72], [0, -0.06, 0.93], 0.05, 0.032),
+      gape = egg([0, 0.018, 0.93], [0.055, 0.055, 0.17]),
+      s1 = egg([0.062, 0.13, 0.84], [0.022, 0.017, 0.05]),
+      s2 = egg([-0.062, 0.13, 0.84], [0.022, 0.017, 0.05]);
+    const f = (x, y, z) => {
+      let d = 9;
+      for (const b of B) d = smin(d, b(x, y, z), 0.07);
+      if (z < 0.32 && z > -0.45) {
+        d +=
+          0.01 * Math.sin(z * 72) * Math.max(0, Math.min(1, (0.16 - y) * 9)) * Math.min(1, Math.abs(x) * 14);
+        d -= 0.02 * Math.max(0, Math.cos(z * 46)) * Math.max(0, 1 - Math.abs(x) * 28) * (y > 0.1 ? 1 : 0);
+      }
+      if (z > 0.4) {
+        d = smin(d, smin(skull(x, y, z), jaw(x, y, z), 0.04), 0.05);
+        d = smax(d, -gape(x, y, z), 0.014);
+        d = smax(d, -s1(x, y, z), 0.012);
+        d = smax(d, -s2(x, y, z), 0.012);
+      }
+      return d;
+    };
+    const teeth = [];
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 8 - 0.5) * 2.3,
+        x = Math.sin(a) * 0.047,
+        z = 0.8 + Math.cos(a) * 0.115,
+        q = 0.028 + (0.024 * ((i * 7) % 4)) / 3;
+      teeth.push(
+        rod([x, 0.066, z], [x * 0.92, 0.066 - q, z + 0.004], 0.0062, 0.0012, [0.62, 0.56, 0.44], 5),
+        rod(
+          [x * 0.8, -0.036, z - 0.006],
+          [x * 0.76, -0.036 + q * 0.85, z],
+          0.0055,
+          0.0012,
+          [0.58, 0.52, 0.4],
+          5,
+        ),
+      );
+    }
+    const wet = (x, y, z) => {
+      const k = Math.max(0, 1 - Math.max(0, gape(x, y, z)) / 0.012);
+      return [K[0] + 0.1 * k, K[1], K[2]];
+    };
+    return geo(net(f, [-0.33, -0.2, -0.6], [0.33, 0.32, 1.02], 0.0135, wet), ...teeth);
+  }
+  const seg = (r, m, e, knob) => {
+    const a = bone([0, 0, 0], [0, 0.45, 0], r, m),
+      b = bone([0, 0.45, 0], [0, 1, 0], m, e),
+      k = egg([0, 0, 0], [knob, knob * 1.3, knob]);
+    return geo(
+      net(
+        (x, y, z) =>
+          smin(smin(a(x, y, z), b(x, y, z), 0.03), k(x, y, z), 0.03) + 0.003 * Math.sin(y * 90 + x * 60),
+        [-0.1, -0.09, -0.1],
+        [0.1, 1.08, 0.1],
+        0.017,
+        () => [0.033, 0.028, 0.026],
+      ),
+    );
+  };
+  const claw = () => {
+    const K = [0.033, 0.028, 0.026],
+      r = [];
+    for (let i = 0; i < 5; i++) {
+      const a = (i - 2) * 0.42 + (i === 0 ? -0.5 : 0),
+        s = Math.sin(a),
+        c = Math.cos(a),
+        l = 0.17 + (i % 2) * 0.04;
+      r.push(
+        rod([0, 0.035, 0], [s * l * 0.5, 0.055, c * l * 0.5], 0.016, 0.012, K),
+        rod([s * l * 0.5, 0.055, c * l * 0.5], [s * l, 0.004, c * l], 0.012, 0.003, K),
+      );
+    }
+    return geo(...r);
+  };
+
+  class Moth {
+    constructor(mat, G) {
+      this.g = new THREE.Group();
+      this.body = new THREE.Mesh(G.body, mat);
+      this.g.add(this.body);
+      this.legs = [];
+      const an = [
+          [0.23, 0.03, 0.34],
+          [-0.23, 0.03, 0.34],
+          [0.17, -0.03, -0.42],
+          [-0.17, -0.03, -0.42],
+        ],
+        rest = [
+          [0.62, 0.92],
+          [-0.62, 0.92],
+          [0.7, -0.78],
+          [-0.7, -0.78],
+        ];
+      for (let i = 0; i < 4; i++) {
+        const l = {
+          a: an[i],
+          r: rest[i],
+          up: new THREE.Mesh(G.up, mat),
+          lo: new THREE.Mesh(G.lo, mat),
+          cl: new THREE.Mesh(G.claw, mat),
+          f: new THREE.Vector3(),
+          from: new THREE.Vector3(),
+          to: new THREE.Vector3(),
+          t: 1,
+        };
+        this.legs.push(l);
+        this.g.add(l.up, l.lo, l.cl);
+      }
+      this.g.children.forEach((m) => {
+        m.frustumCulled = false;
+      });
+      this.h = 0.8;
+      this.ph = 0;
+      this.onStep = null;
+      this.yaw = 0;
+      this.x = this.z = 0;
+      this.lx = this.lz = 0;
+      this.roll = 0;
+    }
+    plant() {
+      for (const l of this.legs) {
+        const [x, z] = this.w(l.r[0], l.r[1]);
+        l.f.set(x, 0, z);
+        l.t = 1;
+      }
+      this.lx = this.x;
+      this.lz = this.z;
+    }
+    w(x, z) {
+      const s = Math.sin(this.yaw),
+        c = Math.cos(this.yaw);
+      return [this.x + x * c + z * s, this.z - x * s + z * c];
+    }
+    // cut a limb between hip and foot
+    pose(dt, agit, headYaw) {
+      const vx = (this.x - this.lx) / Math.max(dt, 0.001),
+        vz = (this.z - this.lz) / Math.max(dt, 0.001),
+        sp = Math.min(8, Math.hypot(vx, vz));
+      this.lx = this.x;
+      this.lz = this.z;
+      this.ph += dt;
+      const b = Math.sin(this.ph * (3 + sp * 2.4)) * (0.02 + sp * 0.008),
+        H = this.h + b,
+        tw = agit * 0.05;
+      this.body.position.set(this.x, H, this.z);
+      this.roll = Math.sin(this.ph * 1.7) * 0.08 + (Math.random() - 0.5) * tw;
+      this.body.rotation.set(
+        Math.sin(this.ph * 2.1) * 0.04 + (Math.random() - 0.5) * tw + 0.05,
+        this.yaw + headYaw * 0.35,
+        this.roll,
+        'YXZ',
+      );
+      const reach = 0.18 + sp * 0.1,
+        S = new THREE.Vector3(),
+        E = new THREE.Vector3(),
+        D = new THREE.Vector3(),
+        U = new THREE.Vector3(0, 1, 0),
+        O = new THREE.Vector3();
+      this.legs.forEach((l, i) => {
+        const [tx, tz] = this.w(l.r[0], l.r[1]),
+          gx = tx + vx * 0.13,
+          gz = tz + vz * 0.13;
+        const busy = this.legs[i ^ 1].t < 0.7;
+        if (
+          l.t >= 1 &&
+          !busy &&
+          Math.hypot(tx - l.f.x, tz - l.f.z) > reach + (i === 0 || i === 3 ? 0 : 0.06)
+        ) {
+          l.from.copy(l.f);
+          l.to.set(gx, 0, gz);
+          l.t = 0;
+        }
+        if (l.t < 1) {
+          l.t = Math.min(1, l.t + dt * (3.4 + sp * 1.5));
+          l.f.lerpVectors(l.from, l.to, l.t);
+          l.f.y = Math.sin(l.t * Math.PI) * 0.2;
+          if (l.t >= 1) {
+            l.f.y = 0;
+            this.onStep && this.onStep(l.f.x, l.f.z, sp);
+          }
+        }
+        S.set(...l.a)
+          .applyEuler(this.body.rotation)
+          .add(this.body.position);
+        E.copy(l.f);
+        E.y += 0.04;
+        D.subVectors(E, S);
+        let d = D.length();
+        const A = 0.8,
+          B = 0.86;
+        if (d > A + B - 0.02) {
+          d = A + B - 0.02;
+        }
+        D.normalize();
+        const k = (A * A - B * B + d * d) / (2 * d),
+          hgt = Math.sqrt(Math.max(0, A * A - k * k));
+        O.set(S.x - this.x, 0, S.z - this.z)
+          .normalize()
+          .multiplyScalar(0.45)
+          .add(U)
+          .addScaledVector(D, -O.dot(D))
+          .normalize();
+        const J = new THREE.Vector3().copy(S).addScaledVector(D, k).addScaledVector(O, hgt),
+          F = new THREE.Vector3().copy(S).addScaledVector(D, d);
+        const put = (m, a, c) => {
+          m.position.copy(a);
+          D.subVectors(c, a);
+          const n = D.length();
+          m.quaternion.setFromUnitVectors(U, D.divideScalar(n || 1));
+          m.scale.set(1, n, 1);
+        };
+        put(l.up, S, J);
+        put(l.lo, J, F);
+        l.cl.position.set(F.x, Math.max(0, F.y - 0.035), F.z);
+        l.cl.rotation.y = this.yaw + (i % 2 ? -0.3 : 0.3) + (i > 1 ? Math.PI * 0.8 * (i % 2 ? -1 : 1) : 0);
+      });
+    }
+  }
+
+  const props = () => {
+    const k = [0.035, 0.035, 0.04],
+      g = [0.1, 0.1, 0.11],
+      w = [0.55, 0.55, 0.55];
+    const battery = geo(
+      box(0, 0.024, 0, 0.075, 0.046, 0.125, [0.045, 0.045, 0.05]),
+      box(0, 0.0475, 0.012, 0.062, 0.002, 0.07, [0.05, 0.32, 0.2]),
+      box(0, 0.0478, 0.034, 0.062, 0.002, 0.016, w),
+      box(-0.02, 0.03, 0.0635, 0.012, 0.01, 0.003, [0.6, 0.5, 0.2]),
+      box(0.02, 0.03, 0.0635, 0.012, 0.01, 0.003, [0.6, 0.5, 0.2]),
+    );
+    const cam = geo(
+      box(0, 0.055, 0, 0.07, 0.1, 0.17, k),
+      tube(0, 0.068, 0.115, 0.034, 0.07, g, 'z'),
+      tube(0, 0.068, 0.152, 0.028, 0.004, [0.01, 0.01, 0.02], 'z'),
+      box(0, 0.115, -0.02, 0.028, 0.022, 0.1, g),
+      box(-0.085, 0.058, -0.02, 0.1, 0.075, 0.01, g),
+      box(-0.085, 0.058, -0.0145, 0.086, 0.062, 0.002, [0.012, 0.014, 0.02]),
+      box(0, 0.05, -0.095, 0.062, 0.075, 0.03, [0.05, 0.05, 0.055]),
+      box(0.037, 0.06, 0.01, 0.004, 0.03, 0.07, w),
+    );
+    return { battery, cam };
+  };
+  return {
+    still: () => poses.map((p, i) => still(p, [0, 0, 0.5, 1][i])),
+    moth: () => ({
+      body: mothBody(),
+      up: seg(0.055, 0.046, 0.03, 0.055),
+      lo: seg(0.034, 0.03, 0.016, 0.042),
+      claw: claw(),
+    }),
+    Moth,
+    props,
+  };
+})();
+    </script>
+    <script>
+/* Every sound is synthesised. World sounds go through HRTF panners, a wall filter and a tiled-hall reverb. */
+const Sound = (() => {
+  let C = null,
+    master,
+    mic,
+    verb,
+    own,
+    B = {},
+    loops = {},
+    vol = 0.8,
+    zoom = 0,
+    stat;
+  const L = { x: 0, y: 1.6, z: 0, fx: 0, fz: -1 };
+  const R = Math.random;
+
+  function buf(dur, fn, ch = 1) {
+    const n = Math.floor(dur * C.sampleRate),
+      b = C.createBuffer(ch, n, C.sampleRate);
+    for (let c = 0; c < ch; c++) {
+      const d = b.getChannelData(c);
+      const f = fn(c);
+      for (let i = 0; i < n; i++) d[i] = f(i / C.sampleRate, i);
+    }
+    return b;
+  }
+  const lp = (k) => {
+    let y = 0;
+    return (x) => (y += (x - y) * k);
+  };
+  function step(hard) {
+    // shoe on glazed tile: heel knock, slap, grit
+    const f = 66 + R() * 22,
+      a = lp(0.35),
+      g = lp(0.09),
+      s = 0.035 + R() * 0.03;
+    return buf(0.42, () => (t) => {
+      const n = R() * 2 - 1,
+        t2 = Math.max(0, t - s);
+      return (
+        Math.sin(6.283 * f * t * (1 - t * 0.8)) * Math.exp(-t * 34) * 0.8 +
+        a(n) * Math.exp(-t * 120) * 0.75 * hard +
+        (t > s ? g(n) * Math.exp(-t2 * 55) * 0.9 : 0) +
+        n * Math.exp(-t * 14) * 0.012 * hard
+      );
+    });
+  }
+  function init() {
+    if (C) {
+      C.resume();
+      return;
+    }
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return;
+    C = new A();
+    master = C.createGain();
+    master.gain.value = vol;
+    const cp = C.createDynamicsCompressor();
+    cp.threshold.value = -16;
+    cp.ratio.value = 5;
+    cp.attack.value = 0.004;
+    cp.release.value = 0.22;
+    master.connect(cp);
+    cp.connect(C.destination);
+    mic = C.createGain();
+    mic.connect(master);
+    own = C.createGain();
+    own.connect(master);
+    verb = C.createConvolver();
+    const vg = C.createGain();
+    vg.gain.value = 0.85;
+    verb.connect(vg);
+    vg.connect(master);
+    // long, bright, slightly fluttering: a big room with no soft surfaces
+    verb.buffer = buf(
+      4.2,
+      () => {
+        const f = lp(0.42),
+          g = lp(0.12);
+        return (t, i) => {
+          const n = R() * 2 - 1,
+            e = Math.exp(-t * 1.55),
+            k = Math.min(1, t * 1.1);
+          return (
+            ((f(n) * (1 - k) + g(n) * 1.8 * k) * e * (0.75 + 0.25 * Math.sin(t * 160 * Math.exp(-t * 3))) +
+              (R() < 0.0016 * Math.exp(-t * 7) ? n * 0.9 : 0)) *
+            (t < 0.012 ? 0 : 1) *
+            0.5
+          );
+        };
+      },
+      2,
+    );
+    B.noise = buf(2.5, () => () => R() * 2 - 1);
+    B.brown = buf(5, () => {
+      let y = 0;
+      return () => {
+        y = (y + (R() * 2 - 1) * 0.02) / 1.02;
+        return y * 3.2;
+      };
+    });
+    B.step = [1, 1, 1, 0.9].map(step);
+    B.soft = [0.3, 0.25].map(step);
+    B.tick = [0, 1, 2].map((k) =>
+      buf(
+        0.09,
+        () => (t) =>
+          (Math.sin(6.283 * (1700 + k * 420) * t) * 0.5 + (R() * 2 - 1) * 0.5) *
+          Math.exp(-t * (110 + k * 25)),
+      ),
+    );
+    B.tap = [0, 1, 2].map((k) =>
+      buf(0.2, () => {
+        const f = lp(0.3);
+        return (t) =>
+          f(R() * 2 - 1) * Math.exp(-t * 60) * 1.1 +
+          Math.sin(6.283 * (210 + k * 46) * t) * Math.exp(-t * 48) * 0.5 +
+          (R() * 2 - 1) * Math.exp(-t * 230) * 0.6;
+      }),
+    );
+    B.scrape = [0, 1, 2].map((k) =>
+      buf(0.55, () => {
+        const f = lp(0.5);
+        let p = 0,
+          a = 0;
+        return (t) => {
+          p += (90 + k * 30 + 60 * Math.sin(t * 9 + k)) / C.sampleRate;
+          if (p > 1) {
+            p -= 1;
+            a = 0.4 + R() * 0.8;
+          }
+          a *= 0.9965;
+          const e = Math.sin(Math.PI * Math.min(1, t / 0.55));
+          return (Math.sin(6.283 * (2350 + k * 310) * t) * a * 0.16 + f(R() * 2 - 1) * a * 0.6) * e;
+        };
+      }),
+    );
+    B.beep = buf(
+      0.16,
+      () => (t) =>
+        Math.sign(Math.sin(6.283 * 2093 * t)) * 0.22 * Math.min(1, t * 400) * (t < 0.12 ? 1 : 0) +
+        Math.sin(6.283 * 2093 * t) * 0.3 * (t < 0.12 ? 1 : 0),
+    );
+    B.crank = [0, 1, 2].map((k) =>
+      buf(0.13, () => {
+        const f = lp(0.6);
+        return (t) => {
+          const q = t % 0.032;
+          return (
+            (f(R() * 2 - 1) * Math.exp(-q * 330) * 1.0 +
+              Math.sin(6.283 * (520 + k * 60) * t) * Math.exp(-q * 160) * 0.35) *
+            (1 - t / 0.15)
+          );
+        };
+      }),
+    );
+    B.thud = [0, 1].map((k) =>
+      buf(2.2, () => {
+        const f = lp(0.03);
+        return (t) =>
+          Math.sin(6.283 * (44 - k * 7) * t * (1 - t * 0.12)) * Math.exp(-t * 4.2) +
+          f(R() * 2 - 1) * Math.exp(-t * 5) * 1.6;
+      }),
+    );
+    B.grind = buf(3.2, () => {
+      const f = lp(0.05),
+        g = lp(0.25);
+      let a = 0;
+      return (t) => {
+        if (R() < 0.002) a = 0.5 + R();
+        a *= 0.9992;
+        return (
+          (f(R() * 2 - 1) * 2.2 * (0.4 + a) + g(R() * 2 - 1) * a * 0.28) *
+          Math.sin(Math.PI * Math.min(1, t / 3.2))
+        );
+      };
+    });
+    B.call = [0, 1].map((k) =>
+      buf(3.4, () => {
+        let p = 0,
+          q = 0;
+        const f = lp(0.2);
+        return (t) => {
+          const u = t / 3.4,
+            F = (k ? 74 : 92) * (1 + 0.35 * Math.sin(u * 3.1) + 0.03 * Math.sin(t * 31));
+          p += F / C.sampleRate;
+          q += (F * 1.503) / C.sampleRate;
+          const s = (p % 1) * 2 - 1,
+            r = (q % 1) * 2 - 1,
+            cl = 0.5 + 0.5 * Math.sign(Math.sin(t * (60 + 70 * u)));
+          return (
+            f(s * 0.5 + r * 0.4 + (R() - 0.5) * 0.8) *
+            (0.45 + 0.55 * cl) *
+            Math.pow(Math.sin(Math.PI * u), 0.7)
+          );
+        };
+      }),
+    );
+    B.rasp = buf(2.6, () => {
+      const f = lp(0.16),
+        g = lp(0.4);
+      return (t) => {
+        const u = (t % 1.3) / 1.3,
+          e = Math.pow(Math.sin(Math.PI * u), 2),
+          cl = Math.pow(0.5 + 0.5 * Math.sin(t * 6.283 * (24 + 9 * Math.sin(t * 2.4))), 5);
+        return (f(R() * 2 - 1) * 1.5 + g(R() * 2 - 1) * 0.3) * e * (0.15 + cl * 1.3);
+      };
+    });
+    B.scream = buf(1.5, () => {
+      let p = 0,
+        q = 0,
+        o = 0;
+      const f = lp(0.55);
+      return (t) => {
+        const F = 610 + 380 * Math.sin(t * 7) * Math.exp(-t * 2) + 70 * Math.sin(t * 190);
+        p += F / C.sampleRate;
+        q += (F * 1.414) / C.sampleRate;
+        o += 58 / C.sampleRate;
+        const s = ((p % 1) * 2 - 1) * 0.5 + ((q % 1) * 2 - 1) * 0.5;
+        return (
+          Math.tanh((f(s + (R() * 2 - 1) * 0.9) * 1.6 + Math.sin(6.283 * o) * 0.9) * 1.6) *
+          Math.min(1, t * 90) *
+          Math.exp(-t * 2.1) *
+          0.95
+        );
+      };
+    });
+    B.sting = buf(2.6, () => {
+      const F = [311, 329.6, 466, 493.9, 1244];
+      return (t) => {
+        let s = 0;
+        F.forEach((f, i) => {
+          s += Math.sin(6.283 * f * t * (1 - t * 0.012 * i) + 2 * Math.sin(t * f * 3)) / 5;
+        });
+        return (
+          (s * 0.55 + (R() * 2 - 1) * 0.2 * Math.exp(-t * 16)) * Math.exp(-t * 2.6) * Math.min(1, t * 160)
+        );
+      };
+    });
+    B.whoosh = buf(0.8, () => {
+      const f = lp(0.07),
+        g = lp(0.25);
+      return (t) =>
+        (f(R() * 2 - 1) * 2.4 + g(R() * 2 - 1) * 0.3) * Math.pow(Math.sin(Math.PI * Math.min(1, t / 0.8)), 3);
+    });
+    B.clack = buf(0.25, () => {
+      const f = lp(0.4);
+      return (t) =>
+        f(R() * 2 - 1) * (Math.exp(-t * 90) + (t > 0.07 ? Math.exp(-(t - 0.07) * 120) * 0.8 : 0)) * 0.9;
+    });
+    B.breath = [0, 1].map((k) =>
+      buf(k ? 1.0 : 0.8, () => {
+        const f = lp(k ? 0.22 : 0.34),
+          g = lp(0.05);
+        return (t) => {
+          const u = t / (k ? 1 : 0.8),
+            n = f(R() * 2 - 1);
+          return (n - g(n)) * Math.pow(Math.sin(Math.PI * Math.pow(u, k ? 0.6 : 0.85)), 1.5) * 0.9;
+        };
+      }),
+    );
+    B.heart = buf(
+      0.5,
+      () => (t) =>
+        (Math.sin(6.283 * 52 * t * (1 - t)) * Math.exp(-t * 20) +
+          (t > 0.17 ? Math.sin(6.283 * 44 * (t - 0.17)) * Math.exp(-(t - 0.17) * 22) * 0.75 : 0)) *
+        1.1,
+    );
+
+    const loop = (b, type, f, q, g, to = own) => {
+      const s = C.createBufferSource();
+      s.buffer = b;
+      s.loop = true;
+      const F = C.createBiquadFilter();
+      F.type = type;
+      F.frequency.value = f;
+      F.Q.value = q;
+      const G = C.createGain();
+      G.gain.value = g;
+      s.connect(F);
+      F.connect(G);
+      G.connect(to);
+      s.start(0, R() * 2);
+      return { F, G, s };
+    };
+    loops.air = loop(B.brown, 'lowpass', 240, 0.3, 0.2, mic);
+    loops.hiss = loop(B.noise, 'highpass', 5200, 0.3, 0.0045);
+    loops.motor = loop(B.noise, 'bandpass', 2900, 14, 0.01);
+    stat = loops.static = loop(B.noise, 'bandpass', 1900, 0.35, 0);
+    loops.servo = loop(B.noise, 'bandpass', 1350, 22, 0);
+    const osc = (f, g, type = 'sine') => {
+      const o = C.createOscillator(),
+        G = C.createGain();
+      o.type = type;
+      o.frequency.value = f;
+      G.gain.value = g;
+      o.connect(G);
+      G.connect(mic);
+      o.start();
+      return { o, G };
+    };
+    loops.d1 = osc(37, 0.1);
+    loops.d2 = osc(38.7, 0.09);
+    loops.d3 = osc(55.6, 0);
+    loops.t1 = osc(233, 0);
+    loops.t2 = osc(246.6, 0);
+    loops.t3 = osc(251, 0);
+    loops.dyn = osc(180, 0, 'triangle');
+  }
+  const now = () => C.currentTime,
+    pick = (a) => (Array.isArray(a) ? a[Math.floor(R() * a.length)] : a);
+  const set = (p, v, t = 0.08) => p.setTargetAtTime(v, now(), t);
+
+  function play(name, g = 1, rate = 1, wet = 0, when = 0) {
+    if (!C) return;
+    const s = C.createBufferSource(),
+      G = C.createGain();
+    s.buffer = pick(B[name]);
+    s.playbackRate.value = rate;
+    G.gain.value = g;
+    s.connect(G);
+    G.connect(own);
+    if (wet) {
+      const w = C.createGain();
+      w.gain.value = wet;
+      G.connect(w);
+      w.connect(verb);
+    }
+    s.start(now() + when);
+  }
+  // how well the mic hears a point: walls muffle it, zoom pulls in what is ahead
+  function hear(x, z) {
+    const dx = x - L.x,
+      dz = z - L.z,
+      d = Math.hypot(dx, dz) || 1,
+      front = Math.max(0, (dx * L.fx + dz * L.fz) / d),
+      clear = World.los(L.x, L.z, x, z);
+    const z1 = 1 + zoom * (front ** 6 * Math.min(4.2, 0.8 + d * 0.09) - 0.45 * (1 - front));
+    return { d, clear, g: Math.max(0.2, z1) };
+  }
+  function panner(x, y, z, ref) {
+    const p = C.createPanner();
+    p.panningModel = 'HRTF';
+    p.distanceModel = 'inverse';
+    p.refDistance = ref;
+    p.rolloffFactor = 1.15;
+    p.maxDistance = 200;
+    at(p, x, y, z);
+    return p;
+  }
+  function at(p, x, y, z) {
+    if (p.positionX) {
+      p.positionX.value = x;
+      p.positionY.value = y;
+      p.positionZ.value = z;
+    } else p.setPosition(x, y, z);
+  }
+  function spot(name, x, y, z, { g = 1, rate = 1, ref = 2.2, wet = 0.5, when = 0 } = {}) {
+    if (!C) return;
+    const h = hear(x, z);
+    if (h.d > 90) return;
+    const s = C.createBufferSource(),
+      F = C.createBiquadFilter(),
+      G = C.createGain(),
+      W = C.createGain(),
+      p = panner(x, y, z, ref);
+    s.buffer = pick(B[name]);
+    s.playbackRate.value = rate;
+    F.type = 'lowpass';
+    F.frequency.value = h.clear ? 15000 / (1 + h.d * 0.05) : 760;
+    F.Q.value = 0.3;
+    G.gain.value = g * h.g * (h.clear ? 1 : 0.7);
+    W.gain.value = wet * (ref / (ref + h.d * 0.45)) * (h.clear ? 1 : 1.3);
+    s.connect(F);
+    F.connect(G);
+    G.connect(p);
+    p.connect(mic);
+    G.connect(W);
+    W.connect(verb);
+    s.start(now() + when);
+    s.onended = () => {
+      p.disconnect();
+      W.disconnect();
+    };
+  }
+  function emitter(name, ref) {
+    // a loop that follows something
+    if (!C) return null;
+    const s = C.createBufferSource(),
+      F = C.createBiquadFilter(),
+      G = C.createGain(),
+      W = C.createGain(),
+      p = panner(0, 0, 0, ref);
+    s.buffer = pick(B[name]);
+    s.loop = true;
+    F.type = 'lowpass';
+    G.gain.value = 0;
+    W.gain.value = 0.12;
+    s.connect(F);
+    F.connect(G);
+    G.connect(p);
+    p.connect(mic);
+    G.connect(W);
+    W.connect(verb);
+    s.start();
+    return {
+      move(x, y, z, g, rate = 1) {
+        const h = hear(x, z);
+        at(p, x, y, z);
+        set(G.gain, g * h.g * (h.clear ? 1 : 0.6));
+        set(F.frequency, h.clear ? 9000 : 620);
+        s.playbackRate.value = rate;
+        W.gain.value = (0.12 * ref) / (ref + h.d * 0.5);
+      },
+      stop() {
+        set(G.gain, 0, 0.1);
+        s.stop(now() + 0.8);
+        s.onended = () => {
+          p.disconnect();
+          W.disconnect();
+        };
+      },
+    };
+  }
+  function listener(x, y, z, f, z_) {
+    L.x = x;
+    L.y = y;
+    L.z = z;
+    const l = Math.hypot(f.x, f.z) || 1;
+    L.fx = f.x / l;
+    L.fz = f.z / l;
+    zoom = z_;
+    if (!C) return;
+    const q = C.listener;
+    if (q.positionX) {
+      q.positionX.value = x;
+      q.positionY.value = y;
+      q.positionZ.value = z;
+      q.forwardX.value = f.x;
+      q.forwardY.value = f.y;
+      q.forwardZ.value = f.z;
+      q.upX.value = 0;
+      q.upY.value = 1;
+      q.upZ.value = 0;
+    } else {
+      q.setPosition(x, y, z);
+      q.setOrientation(f.x, f.y, f.z, 0, 1, 0);
+    }
+  }
+  // slow bed: tension 0..1, static 0..1, servo and dynamo
+  function mix({ tension, st, servo, dyn, dread }) {
+    if (!C) return;
+    set(loops.air.G.gain, 0.16 + zoom * 0.22 + tension * 0.06, 0.3);
+    set(loops.air.F.frequency, 210 + zoom * 520, 0.3);
+    set(loops.hiss.G.gain, 0.0045 + zoom * 0.012, 0.2);
+    set(loops.d1.G.gain, 0.07 + tension * 0.1, 1);
+    set(loops.d2.G.gain, 0.06 + tension * 0.1, 1);
+    set(loops.d3.G.gain, tension * tension * 0.09, 1.5);
+    set(loops.d2.o.frequency, 38.7 + tension * 1.6, 2);
+    const q = dread * 0.01;
+    set(loops.t1.G.gain, q, 0.7);
+    set(loops.t2.G.gain, q, 0.7);
+    set(loops.t3.G.gain, q, 0.7);
+    set(stat.G.gain, st * 0.34, 0.025);
+    set(loops.servo.G.gain, servo * 0.22, 0.03);
+    set(loops.dyn.G.gain, dyn * 0.05, 0.05);
+    set(loops.dyn.o.frequency, 150 + dyn * 330, 0.12);
+  }
+  return {
+    init,
+    play,
+    spot,
+    emitter,
+    listener,
+    mix,
+    get ready() {
+      return !!C;
+    },
+    volume(v) {
+      vol = v;
+      if (C) set(master.gain, v);
+    },
+    suspend() {
+      C && C.suspend();
+    },
+    resume() {
+      C && C.resume();
+    },
+  };
+})();
+    </script>
+    <script>
+/* Tape Six: camera, player, director, creatures' minds, on-screen display. */
+const TAU = Math.PI * 2,
+  R = Math.random,
+  clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
+  lerp = (a, b, t) => a + (b - a) * t;
+const ease = (k, dt) => 1 - Math.exp(-k * dt),
+  smooth = (a, b, x) => {
+    x = clamp((x - a) / (b - a), 0, 1);
+    return x * x * (3 - 2 * x);
+  };
+const angDiff = (a, b) => {
+  let d = (a - b) % TAU;
+  if (d > Math.PI) d -= TAU;
+  if (d < -Math.PI) d += TAU;
+  return d;
+};
+const $ = (id) => document.getElementById(id);
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const Opt = { sens: 1, vol: 0.8, bright: 1, flash: !calm, shake: !calm, invert: false };
+try {
+  const saved = JSON.parse(localStorage.getItem('tape-six-options') || '{}');
+  // Only accept known settings with the expected type.
+  for (const k in Opt) {
+    const v = saved[k];
+    if (typeof v === typeof Opt[k] && (typeof v !== 'number' || Number.isFinite(v))) Opt[k] = v;
+  }
+} catch (e) {}
+
+const LABELS = [
+  ['It is made of the same tile as the walls. It only moves when the light is off it.'],
+  ['The dark one cannot see. It goes to the light. Torch off. Do not run. Let it pass.'],
+  ['I marked the door behind me. When I turned round there was no door.'],
+  ['Cranking the torch brings it. It has learned what that sound means.'],
+  ['Five cameras on this floor. I can hear a sixth one recording.'],
+];
+
+/* ---------- renderer ---------- */
+let renderer,
+  scene,
+  cam,
+  lamp,
+  rt = {},
+  U,
+  M,
+  quad,
+  quadScene,
+  quadCam,
+  hudTex,
+  hud,
+  hx,
+  resH = 720,
+  vw = 1,
+  vh = 1;
+let dust,
+  led,
+  camProp,
+  batPool = [],
+  stillGeo,
+  mothGeo,
+  shade,
+  glare,
+  twin;
+const G = { mode: 'load', time: 0 };
+
+function boot() {
+  const cv = $('view');
+  renderer = new THREE.WebGLRenderer({
+    canvas: cv,
+    antialias: false,
+    powerPreference: 'high-performance',
+    alpha: false,
+  });
+  renderer.autoClear = true;
+  renderer.setClearColor(0, 1);
+  renderer.setPixelRatio(1);
+  renderer.info.autoReset = false;
+  THREE.ColorManagement.enabled = false;
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  scene = new THREE.Scene();
+  cam = new THREE.PerspectiveCamera(60, 1, 0.05, 140);
+  cam.rotation.order = 'YXZ';
+  cam.layers.enable(1);
+  lamp = new THREE.PerspectiveCamera(112, 1, 0.05, 70);
+  const v3 = () => ({ value: new THREE.Vector3() }),
+    f = (v) => ({ value: v });
+  rt.sh = new THREE.WebGLRenderTarget(1024, 1024, {
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+  });
+  rt.sh.depthTexture = new THREE.DepthTexture(1024, 1024, THREE.UnsignedIntType);
+  U = {
+    uLP: v3(),
+    uLD: v3(),
+    uLC: v3(),
+    uBP: v3(),
+    uBN: v3(),
+    uBC: v3(),
+    uRP: v3(),
+    uEye: v3(),
+    uRI: f(0),
+    uLcd: f(0),
+    uLM: f(new THREE.Matrix4()),
+    uSh: f(rt.sh.depthTexture),
+    uTime: f(0),
+    uFocus: f(4),
+    uPx: f(700),
+  };
+  const cells = World.init(scene, null);
+  const mk = (vs, fs, own, o = {}) =>
+    new THREE.ShaderMaterial({
+      vertexShader: vs,
+      fragmentShader: fs,
+      uniforms: Object.assign({}, U, own),
+      ...o,
+    });
+  const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+  const obj = (o) =>
+    mk(
+      GLSL.objVS,
+      GLSL.objFS,
+      {
+        uSpec: f(o.spec),
+        uGloss: f(o.gloss),
+        uTile: f(o.tile || 0),
+        uGone: f(o.gone || 0),
+        uRough: f(o.rough || 0),
+      },
+      { side: THREE.DoubleSide },
+    );
+  M = {
+    world: mk(GLSL.worldVS, GLSL.worldFS, { uCells: f(cells) }, { side: THREE.DoubleSide }),
+    still: obj({ spec: 0.22, gloss: 40, tile: 1 }),
+    moth: obj({ spec: 0.32, gloss: 16, rough: 0.45 }),
+    prop: obj({ spec: 0.8, gloss: 40 }),
+    shade: obj({ spec: 0, gloss: 4, gone: 0.01 }),
+    dust: mk(GLSL.dustVS, GLSL.dustFS, {}, add),
+    led: mk(GLSL.ledVS, GLSL.ledFS, { uSize: f(0.22), uW: f(0) }, add),
+    glare: mk(GLSL.ledVS, GLSL.ledFS, { uSize: f(1.5), uW: f(1) }, add),
+    vol: mk(
+      GLSL.fsVS,
+      GLSL.volFS,
+      { uDepth: f(null), uInv: f(new THREE.Matrix4()), uFwd: v3(), uHaze: f(1) },
+      { depthTest: false, depthWrite: false },
+    ),
+    lens: mk(
+      GLSL.fsVS,
+      GLSL.lensFS,
+      { uCol: f(null), uDepth: f(null), uVol: f(null), uDef: f(0), uAsp: f(1), uZoomK: f(1) },
+      { depthTest: false, depthWrite: false },
+    ),
+    tape: mk(
+      GLSL.fsVS,
+      GLSL.tapeFS,
+      {
+        uImg: f(null),
+        uHud: f(null),
+        uAsp: f(1),
+        uG: f(0),
+        uSt: f(0),
+        uExp: f(1),
+        uGain: f(0),
+        uFade: f(1),
+        uRoll: f(0),
+        uCut: f(0),
+        uK: f(0.26),
+        uRes: f(new THREE.Vector2()),
+      },
+      { depthTest: false, depthWrite: false },
+    ),
+    depth: new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+  };
+  World.init(scene, M.world);
+  M.world.uniforms.uCells.value = World.init(scene, M.world);
+  quadScene = new THREE.Scene();
+  quadCam = new THREE.Camera();
+  const qg = new THREE.BufferGeometry();
+  qg.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  quad = new THREE.Mesh(qg, M.vol);
+  quad.frustumCulled = false;
+  quadScene.add(quad);
+
+  const n = 5200,
+    p = new Float32Array(n * 3);
+  for (let i = 0; i < n * 3; i++) p[i] = R() * 4.6;
+  const dg = new THREE.BufferGeometry();
+  dg.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  dust = new THREE.Points(dg, M.dust);
+  dust.frustumCulled = false;
+  dust.layers.set(1);
+  scene.add(dust);
+  led = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), M.led);
+  led.frustumCulled = false;
+  led.layers.set(1);
+  led.visible = false;
+  scene.add(led);
+  glare = new THREE.Mesh(led.geometry, M.glare);
+  glare.frustumCulled = false;
+  glare.layers.set(1);
+  glare.visible = false;
+  scene.add(glare);
+  const pr = Creatures.props();
+  camProp = new THREE.Mesh(pr.cam, M.prop);
+  camProp.visible = false;
+  scene.add(camProp);
+  for (let i = 0; i < 16; i++) {
+    const m = new THREE.Mesh(pr.battery, M.prop);
+    m.scale.setScalar(1.35);
+    m.visible = false;
+    scene.add(m);
+    batPool.push(m);
+  }
+  stillGeo = Creatures.still();
+  mothGeo = Creatures.moth();
+  shade = new THREE.Mesh(stillGeo[0].clone(), M.shade);
+  {
+    const c = shade.geometry.attributes.color.array;
+    c.fill(0.004);
+  }
+  shade.scale.set(0.82, 1.24, 0.82);
+  shade.visible = false;
+  shade.frustumCulled = false;
+  scene.add(shade);
+  twin = new THREE.Mesh(stillGeo[0], M.still);
+  twin.visible = false;
+  twin.frustumCulled = false;
+  scene.add(twin);
+  hud = document.createElement('canvas');
+  hx = hud.getContext('2d');
+  hudTex = new THREE.CanvasTexture(hud);
+  hudTex.minFilter = hudTex.magFilter = THREE.LinearFilter;
+  hudTex.generateMipmaps = false;
+  hudTex.premultiplyAlpha = true;
+  M.tape.uniforms.uHud.value = hudTex;
+  size();
+  addEventListener('resize', size);
+}
+function size() {
+  vw = Math.max(2, innerWidth);
+  vh = Math.max(2, innerHeight);
+  const a = vw / vh,
+    dpr = Math.min(devicePixelRatio || 1, 2),
+    s = Math.min(dpr, Math.sqrt((resH * resH * 1.78) / (vw * vh)));
+  const w = Math.max(160, Math.round(vw * s)),
+    h = Math.max(120, Math.round(vh * s));
+  renderer.setSize(w, h, false);
+  for (const k of ['col', 'vol', 'lens'])
+    if (rt[k]) {
+      rt[k].depthTexture && rt[k].depthTexture.dispose();
+      rt[k].dispose();
+    }
+  const H = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+  rt.col = new THREE.WebGLRenderTarget(w, h, H);
+  rt.col.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+  rt.vol = new THREE.WebGLRenderTarget(w >> 1, h >> 1, { ...H, depthBuffer: false });
+  rt.lens = new THREE.WebGLRenderTarget(w, h, {
+    ...H,
+    depthBuffer: false,
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+  });
+  M.vol.uniforms.uDepth.value = M.lens.uniforms.uDepth.value = rt.col.depthTexture;
+  M.lens.uniforms.uCol.value = rt.col.texture;
+  M.lens.uniforms.uVol.value = rt.vol.texture;
+  M.tape.uniforms.uImg.value = rt.lens.texture;
+  M.lens.uniforms.uAsp.value = M.tape.uniforms.uAsp.value = a;
+  M.tape.uniforms.uRes.value.set(w, h);
+  cam.aspect = a;
+  const base = 540;
+  hud.width = a >= 1 ? Math.round(base * a) : base;
+  hud.height = a >= 1 ? base : Math.round(base / a);
+  hudTex.dispose();
+  G.hudAt = 0;
+  rt.h = h;
+}
+
+/* ---------- state ---------- */
+let P,
+  C,
+  T,
+  E,
+  moth,
+  stills,
+  S,
+  target,
+  prompt,
+  note,
+  last = {};
+function fresh(seed, keep) {
+  if (stills) for (const s of stills) scene.remove(s.g);
+  if (moth) scene.remove(moth.o.g);
+  World.reset(seed);
+  P = {
+    x: 0,
+    z: 14.5,
+    vx: 0,
+    vz: 0,
+    yaw: 0,
+    pitch: 0,
+    h: 1.62,
+    crouch: false,
+    stam: 1,
+    winded: 0,
+    step: 0,
+    foot: 0,
+    still: 0,
+    breath: 0,
+  };
+  C = {
+    yaw: 0,
+    pitch: 0,
+    kick: 0,
+    kickV: 0,
+    zoom: 0,
+    zoomV: 0,
+    foc: 0.25,
+    focV: 0,
+    focT: 0.25,
+    hunt: 0,
+    huntIn: 12,
+    exp: 1,
+    g: 0,
+    st: 0,
+    blip: 0,
+    roll: 0,
+    fade: 0,
+    noise: R() * 99,
+  };
+  T = {
+    on: true,
+    batt: 86,
+    spare: 1,
+    yaw: 0,
+    pitch: 0,
+    vy: 0,
+    vp: 0,
+    lvl: 0,
+    drop: 0,
+    swap: 0,
+    crank: 0,
+    crankT: 0,
+    warned: false,
+  };
+  S = {
+    seed,
+    t: 0,
+    dist: 0,
+    tapes: 0,
+    stage: 0,
+    calm: 0,
+    shadeIn: 46,
+    stepEcho: 30,
+    shiftIn: 40,
+    soundIn: 14,
+    osdIn: 90,
+    seen: 0,
+    hints: {},
+    door: null,
+    clock: 0,
+    trail: [],
+    figure: 0,
+    zoomHold: 0,
+    crumbs: 0,
+    shifts: 0,
+    lastNoise: 0,
+  };
+  stills = [];
+  moth = null;
+  shade.visible = twin.visible = glare.visible = false;
+  U.uLcd.value = 0.0042;
+  E = { shade: null };
+  target = null;
+  prompt = null;
+  note = null;
+  camProp.visible = led.visible = false;
+  U.uRI.value = 0;
+  if (keep) {
+    Object.assign(P, keep.P);
+    Object.assign(T, keep.T);
+    Object.assign(S, keep.S, { hints: {}, trail: [], door: null });
+    C.yaw = T.yaw = P.yaw;
+  }
+  if (!World.open(P.x, P.z)) {
+    P.x = 0;
+    P.z = 14.5;
+  }
+  World.update(P.x, P.z, 99);
+}
+// dread first: tapes push the stages on, but never faster than the clock allows
+const stageOf = () =>
+  (S.tapes >= 4 && S.t > 400) || S.t > 900
+    ? 4
+    : (S.tapes >= 2 && S.t > 230) || S.t > 520
+      ? 3
+      : (S.tapes >= 1 && S.t > 105) || S.t > 260
+        ? 2
+        : S.t > 42
+          ? 1
+          : 0;
+
+/* put the next lost camera somewhere reachable */
+function placeCam(lo, hi) {
+  const f = World.field(P.x, P.z, 88),
+    c = [];
+  for (let q = 0; q < 9000 && c.length < 60; q++) {
+    const i = Math.floor(R() * f.D.length),
+      d = f.D[i];
+    if (d < lo || d > hi) continue;
+    const x = f.x0 + (i % f.n),
+      z = f.z0 + Math.floor(i / f.n),
+      h = World.cell(x, z),
+      g = World.regionAt(x, z);
+    if (g.kind !== 3 || h > 9 || h === 0) continue;
+    const w = !World.cell(x + 1, z) + !World.cell(x - 1, z) + !World.cell(x, z + 1) + !World.cell(x, z - 1);
+    if (w === 2 && !World.cell(x + 1, z) === !World.cell(x - 1, z)) continue; // not in a doorway
+    c.push({ x: x + 0.5, z: z + 0.5, s: w + (World.los(P.x, P.z, x + 0.5, z + 0.5) ? -9 : 0) + R(), g });
+  }
+  if (!c.length) {
+    target = null;
+    return;
+  }
+  c.sort((a, b) => b.s - a.s);
+  const p = c[0];
+  target = { x: p.x, z: p.z, key: p.g.key, beep: 2, r: R() * TAU };
+  camProp.position.set(p.x, 0, p.z);
+  camProp.rotation.set(0, target.r, 0);
+  camProp.scale.setScalar(1.25);
+  camProp.visible = led.visible = true;
+}
+
+/* ---------- light, sight, noise ---------- */
+const fwd = new THREE.Vector3(),
+  tmp = new THREE.Vector3(),
+  beam = { t: 5, x: 0, y: 1, z: 0 };
+const torchLit = () => T.on && T.lvl > 0.12;
+function lit(x, z, wide = 0) {
+  // wide 0: the full pool of light, generous up close
+  if (!torchLit()) return false;
+  const dx = x - P.x,
+    dz = z - P.z,
+    d = Math.hypot(dx, dz);
+  if (d > 34 * Math.sqrt(T.lvl)) return false;
+  if (d > 0.8) {
+    const dy = 1.1 - U.uLP.value.y,
+      l = Math.hypot(dx, dy, dz),
+      D = U.uLD.value,
+      k = (dx * D.x + dy * D.y + dz * D.z) / l,
+      up = (dx * D.x + dz * D.z) / (d * Math.hypot(D.x, D.z) || 1);
+    if (Math.max(k, Math.abs(D.y) < 0.6 ? up : k) < Math.cos(wide || (d < 12 ? 0.7 : 0.41))) return false;
+  }
+  const nx = (-dz / d) * 0.25,
+    nz = (dx / d) * 0.25;
+  return (
+    World.los(P.x, P.z, x, z) || World.los(P.x, P.z, x + nx, z + nz) || World.los(P.x, P.z, x - nx, z - nz)
+  );
+}
+function noise(r, x = P.x, z = P.z) {
+  S.lastNoise = r;
+  if (moth && moth.state !== 'hunt') {
+    const d = moth.f0 ? moth.f0.at(moth.x, moth.z) : -1;
+    if (d >= 0 && d < r * 1.25) {
+      moth.tx = x;
+      moth.tz = z;
+      if (moth.state !== 'look') Sound.spot('call', moth.x, 1, moth.z, { g: 0.35, ref: 5, rate: 1.4 });
+      moth.state = d < 4.5 ? 'hunt' : 'look';
+      moth.wait = 0;
+      moth.lost = 0;
+    }
+  }
+  for (const s of stills)
+    if (Math.hypot(s.x - P.x, s.z - P.z) < r) {
+      s.kx = P.x;
+      s.kz = P.z;
+    }
+}
+function glitch(g, st = g * 0.5) {
+  C.blip = Math.max(C.blip, g);
+  C.st = Math.max(C.st, st);
+}
+function say(text, sec = 6, small) {
+  note = { text, t: sec, small };
+  G.hudAt = 0;
+}
+function hint(id, text, sec = 7) {
+  if (S.hints[id] || (note && !note.small)) return;
+  S.hints[id] = 1;
+  say(text, sec, true);
+}
+
+/* ---------- input ---------- */
+const K = {},
+  In = {
+    mx: 0,
+    my: 0,
+    jx: 0,
+    jy: 0,
+    run: false,
+    crank: false,
+    zoom: false,
+    wheel: 0,
+    touch: false,
+    drag: false,
+  };
+const key = {
+  KeyW: 'f',
+  ArrowUp: 'f',
+  KeyS: 'b',
+  ArrowDown: 'b',
+  KeyA: 'l',
+  ArrowLeft: 'l',
+  KeyD: 'r',
+  ArrowRight: 'r',
+  ShiftLeft: 'run',
+  ShiftRight: 'run',
+  KeyR: 'crank',
+  KeyZ: 'zoom',
+  Space: 'zoom',
+};
+addEventListener('keydown', (e) => {
+  if (G.mode !== 'play') {
+    if (e.code === 'Escape' && G.mode === 'pause' && !e.repeat) resume();
+    return;
+  }
+  if (key[e.code]) {
+    K[key[e.code]] = true;
+    e.preventDefault();
+  }
+  if (e.repeat) return;
+  if (e.code === 'KeyF') toggleTorch();
+  if (e.code === 'KeyE') use();
+  if (e.code === 'KeyQ') swap();
+  if (e.code === 'KeyC') P.crouch = !P.crouch;
+  if (e.code === 'Escape' || e.code === 'KeyP') pause();
+});
+addEventListener('keyup', (e) => {
+  if (key[e.code]) K[key[e.code]] = false;
+});
+addEventListener('blur', () => {
+  for (const k in K) K[k] = false;
+  if (G.mode === 'play' && !G.test) pause();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && G.mode === 'play') pause();
+});
+function look(dx, dy, k = 1) {
+  const z = lerp(1, 0.22, C.zoom);
+  P.yaw -= dx * 0.0021 * Opt.sens * z * k;
+  P.pitch = clamp(P.pitch - dy * 0.0021 * Opt.sens * z * k * (Opt.invert ? -1 : 1), -1.35, 1.35);
+}
+function wireMouse(v) {
+  v.addEventListener('mousedown', (e) => {
+    if (G.mode !== 'play' || In.touch) return;
+    if (e.button === 2) In.zoom = true;
+    if (document.pointerLockElement !== v) {
+      In.drag = true;
+      if (!G.noLock) lock();
+    }
+  });
+  addEventListener('mouseup', (e) => {
+    if (e.button === 2) In.zoom = false;
+    In.drag = false;
+  });
+  addEventListener('mousemove', (e) => {
+    if (G.mode !== 'play') return;
+    if (document.pointerLockElement === v || In.drag)
+      look(clamp(e.movementX, -200, 200), clamp(e.movementY, -200, 200));
+  });
+  addEventListener(
+    'wheel',
+    (e) => {
+      if (G.mode === 'play') In.wheel = clamp(In.wheel - Math.sign(e.deltaY) * 0.14, 0, 1);
+    },
+    { passive: true },
+  );
+  v.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.addEventListener('pointerlockchange', () => {
+    if (!document.pointerLockElement && G.mode === 'play' && G.locked) pause();
+    G.locked = document.pointerLockElement === v;
+  });
+  document.addEventListener('pointerlockerror', noLock);
+}
+function noLock() {
+  if (!G.noLock) {
+    G.noLock = true;
+    if (G.mode === 'play') say('Drag to look around', 5, true);
+  }
+}
+function lock() {
+  if (In.touch || G.test) return;
+  try {
+    const p = $('view').requestPointerLock();
+    if (p && p.catch)
+      p.catch((e) => {
+        if (e.name !== 'InvalidStateError' || !G.everLocked) noLock();
+      });
+  } catch (e) {
+    noLock();
+  }
+}
+function wireTouch() {
+  const pad = $('touch'),
+    stick = $('stick'),
+    knob = $('knob');
+  let mv = null,
+    lk = null;
+  addEventListener(
+    'touchstart',
+    () => {
+      if (!In.touch) {
+        In.touch = true;
+        document.body.classList.add('touch');
+      }
+    },
+    { passive: true, capture: true },
+  );
+  pad.addEventListener(
+    'touchstart',
+    (e) => {
+      for (const t of e.changedTouches) {
+        if (t.target.closest('button')) continue;
+        if (t.clientX < innerWidth * 0.45 && !mv) {
+          mv = { id: t.identifier, x: t.clientX, y: t.clientY };
+          stick.style.cssText = `left:${t.clientX}px;top:${t.clientY}px;opacity:1`;
+        } else if (!lk) lk = { id: t.identifier, x: t.clientX, y: t.clientY };
+      }
+      e.preventDefault();
+    },
+    { passive: false },
+  );
+  pad.addEventListener(
+    'touchmove',
+    (e) => {
+      for (const t of e.changedTouches) {
+        if (mv && t.identifier === mv.id) {
+          const dx = (t.clientX - mv.x) / 52,
+            dy = (t.clientY - mv.y) / 52,
+            l = Math.max(1, Math.hypot(dx, dy));
+          In.jx = dx / l;
+          In.jy = dy / l;
+          knob.style.transform = `translate(${In.jx * 34}px,${In.jy * 34}px)`;
+        } else if (lk && t.identifier === lk.id) {
+          look(t.clientX - lk.x, t.clientY - lk.y, 2.4);
+          lk.x = t.clientX;
+          lk.y = t.clientY;
+        }
+      }
+      e.preventDefault();
+    },
+    { passive: false },
+  );
+  const end = (e) => {
+    for (const t of e.changedTouches) {
+      if (mv && t.identifier === mv.id) {
+        mv = null;
+        In.jx = In.jy = 0;
+        knob.style.transform = '';
+        stick.style.opacity = 0;
+      }
+      if (lk && t.identifier === lk.id) lk = null;
+    }
+  };
+  pad.addEventListener('touchend', end);
+  pad.addEventListener('touchcancel', end);
+  const hold = (id, k) => {
+    const b = $(id),
+      s = (v) => (e) => {
+        In[k] = v;
+        b.classList.toggle('on', v);
+        e.preventDefault();
+      };
+    b.addEventListener('touchstart', s(true), { passive: false });
+    b.addEventListener('touchend', s(false));
+    b.addEventListener('touchcancel', s(false));
+  };
+  hold('b-crank', 'crank');
+  hold('b-zoom', 'zoom');
+  hold('b-run', 'run');
+  const tap = (id, f) =>
+    $(id).addEventListener(
+      'touchstart',
+      (e) => {
+        if (G.mode === 'play') f();
+        e.preventDefault();
+      },
+      { passive: false },
+    );
+  tap('b-light', toggleTorch);
+  tap('b-use', use);
+  tap('b-swap', swap);
+  tap('b-low', () => {
+    P.crouch = !P.crouch;
+  });
+  tap('b-pause', pause);
+}
+function toggleTorch() {
+  if (T.swap > 0) return;
+  Sound.play('clack', 0.35, 1.5);
+  if (!T.on && T.batt <= 0) {
+    say('No charge. Hold R to crank', 3, true);
+    return;
+  }
+  T.on = !T.on;
+  S.hints.torch = 1;
+  if (T.on) T.drop = 0.05;
+}
+function swap() {
+  if (T.swap > 0) return;
+  if (!T.spare) {
+    say('No spare batteries', 2.5, true);
+    return;
+  }
+  T.spare--;
+  T.swap = 1.5;
+  Sound.play('clack', 0.6, 0.8);
+  Sound.play('clack', 0.6, 1.1, 0.1, 0.9);
+  noise(7);
+  G.hudAt = 0;
+}
+function use() {
+  if (!prompt) return;
+  if (prompt.kind === 'bat') {
+    if (T.spare >= 4) {
+      say('Pockets full', 2, true);
+      return;
+    }
+    World.picked.add(prompt.it.id);
+    T.spare++;
+    Sound.play('clack', 0.45, 1.3);
+    hint('swap', In.touch ? 'Swap puts in a fresh battery' : 'Q  put in a fresh battery', 5);
+    S.batAt = 0;
+  } else if (S.tapes >= 5) finish();
+  else {
+    S.tapes++;
+    Sound.play('clack', 0.7, 0.7);
+    Sound.play('sting', 0.1, 0.5, 0.6);
+    glitch(0.55, 0.3);
+    S.calm = 16;
+    T.spare = Math.min(4, T.spare + 1);
+    say('Tape ' + S.tapes + '\n' + LABELS[S.tapes - 1][0], 11);
+    camProp.visible = led.visible = false;
+    target = null;
+    S.placeIn = 7;
+    save();
+  }
+  prompt = null;
+  G.hudAt = 0;
+}
+
+/* ---------- player ---------- */
+function movePlayer(dt) {
+  const fx = (K.f ? 1 : 0) - (K.b ? 1 : 0) - In.jy,
+    sx = (K.r ? 1 : 0) - (K.l ? 1 : 0) + In.jx,
+    l = Math.hypot(fx, sx),
+    cranking = (K.crank || In.crank) && T.swap <= 0;
+  const run = (K.run || In.run) && l > 0.1 && fx > -0.2 && !P.crouch && P.winded <= 0 && !cranking;
+  if ((K.run || In.run) && P.crouch && l > 0.1) P.crouch = false;
+  P.stam = clamp(P.stam + dt * (run ? -0.135 : 0.085), 0, 1);
+  if (P.stam <= 0) P.winded = 3.4;
+  P.winded -= dt;
+  const sp =
+      (run ? 4.5 : P.crouch ? 1.05 : cranking ? 1.25 : P.winded > 0 ? 1.7 : 2.25) * (fx < 0 ? 0.72 : 1),
+    k = l > 1 ? 1 / l : 1;
+  const s = Math.sin(P.yaw),
+    c = Math.cos(P.yaw),
+    wx = (-s * fx + c * sx) * k * sp,
+    wz = (-c * fx - s * sx) * k * sp,
+    a = l > 0.05 ? (run ? 3.6 : 5.2) : 6.5;
+  P.vx += (wx - P.vx) * ease(a, dt);
+  P.vz += (wz - P.vz) * ease(a, dt);
+  const ox = P.x,
+    oz = P.z,
+    n = Math.ceil((Math.hypot(P.vx, P.vz) * dt) / 0.2) || 1;
+  for (let i = 0; i < n; i++) {
+    P.x += (P.vx * dt) / n;
+    P.z += (P.vz * dt) / n;
+    World.collide(P, 0.34);
+  }
+  const mv = Math.hypot(P.x - ox, P.z - oz),
+    v = mv / Math.max(dt, 1e-4);
+  if (v < 0.3) {
+    P.vx *= 0.9;
+    P.vz *= 0.9;
+  }
+  S.dist += mv;
+  P.speed = v;
+  P.run = run && v > 2.6;
+  P.still = v < 0.15 ? P.still + dt : 0;
+  P.h += ((P.crouch ? 0.92 : 1.62) - P.h) * ease(6, dt);
+  // stride: the lowest point of the bob is the footfall
+  const len = P.run ? 1.18 : P.crouch ? 0.56 : 0.76;
+  P.step += mv / len;
+  if (Math.floor(P.step) !== P.foot) {
+    P.foot = Math.floor(P.step);
+    const hard = P.run ? 1 : P.crouch ? 0.16 : 0.5;
+    Sound.play(
+      P.crouch ? 'soft' : 'step',
+      (P.run ? 0.8 : P.crouch ? 0.1 : 0.42) * (0.9 + R() * 0.2),
+      0.92 + R() * 0.14,
+      P.run ? 0.55 : 0.42,
+    );
+    C.kickV -= hard * (P.run ? 1.15 : 0.6);
+    noise(P.run ? 17 : P.crouch ? 1.3 : 6.5);
+    echoStep();
+  }
+  if (P.still === 0) P.amp = lerp(P.amp || 0, 1, ease(6, dt));
+  else P.amp = lerp(P.amp || 0, 0, ease(4, dt));
+  C.kickV += (-C.kick * 160 - C.kickV * 15) * dt;
+  C.kick += C.kickV * dt;
+  // lungs
+  const ex = clamp((1 - P.stam) * 1.25 + (P.run ? 0.25 : 0) + C.fear * 0.35, 0, 1);
+  P.ex = lerp(P.ex || 0, ex, ease(P.run ? 1.2 : 0.6, dt));
+  P.breath -= dt;
+  if (P.breath <= 0) {
+    P.inh = !P.inh;
+    const r = lerp(1, 2.5, P.ex);
+    P.breath = (P.inh ? 1.15 : 1.5) / r;
+    if (P.ex > 0.12) {
+      Sound.play('breath', 0.05 + P.ex * 0.42, (P.inh ? 1.25 : 0.92) * lerp(0.9, 1.25, P.ex), 0.08);
+      if (P.ex > 0.55) noise(4 + P.ex * 2.5);
+    }
+  }
+  // crank
+  T.crank = lerp(T.crank, cranking ? 1 : 0, ease(6, dt));
+  if (cranking) {
+    T.batt = Math.min(Math.max(48, T.batt), T.batt + dt * 6.5);
+    T.crankT -= dt;
+    if (T.crankT <= 0) {
+      T.crankT = 0.125;
+      Sound.play('crank', 0.55, 0.9 + T.crank * 0.25 + R() * 0.06, 0.35);
+      C.kickV += (R() - 0.5) * 0.9;
+    }
+    if ((S.crankN = (S.crankN || 0) - dt) < 0) {
+      S.crankN = 0.5;
+      noise(30);
+    }
+    if (T.batt > 4 && !T.on) T.on = true;
+  }
+}
+function torch(dt) {
+  if (T.swap > 0) {
+    T.swap -= dt;
+    if (T.swap <= 0) {
+      T.batt = 100;
+      T.on = true;
+      T.drop = 0.06;
+      G.hudAt = 0;
+    }
+  }
+  if (T.on && T.swap <= 0) T.batt = Math.max(0, T.batt - dt * 0.48);
+  if (T.batt <= 0 && T.on) {
+    T.on = false;
+    Sound.play('clack', 0.3, 2);
+    say('No charge', 3, true);
+  }
+  const p = T.batt / 100;
+  let l = T.on && T.swap <= 0 ? lerp(0.16, 1, Math.pow(clamp(p / 0.32, 0, 1), 0.8)) : 0;
+  if (p < 0.3)
+    hint(
+      'low',
+      In.touch
+        ? 'Battery low. Swap a fresh one in, or hold Crank. It is loud.'
+        : 'Battery low\nQ  fresh battery    Hold R  crank, loudly',
+      8,
+    );
+  T.drop -= dt;
+  const rate = (p < 0.28 ? (1 - p / 0.28) * 3.2 : 0) + (C.g > 0.25 ? C.g * 4 : 0) + (T.crank > 0.3 ? 1.5 : 0);
+  if (T.drop < -0.12 && R() < rate * dt) {
+    T.drop = 0.04 + R() * (p < 0.15 ? 0.28 : 0.11);
+    if (R() < 0.4) Sound.play('tick', 0.05, 0.6);
+  }
+  if (T.drop > 0) l *= Opt.flash ? 0.07 : 0.5;
+  if (p < 0.3) l *= 0.9 + 0.1 * Math.sin(G.time * 31) * Math.sin(G.time * 13);
+  if (T.crank > 0.1) l *= 0.82 + 0.18 * Math.sin(G.time * 25);
+  T.lvl = lerp(T.lvl, l, ease(l < T.lvl ? 34 : 22, dt));
+  // the hand follows the camera late, and overshoots a little
+  const nx = G.time,
+    sw = 0.016 + (P.amp || 0) * 0.012 + (P.run ? 0.05 : 0) + T.crank * 0.06,
+    ty =
+      P.yaw +
+      Math.sin(nx * 0.9 + 1) * sw * 0.8 +
+      Math.sin(P.step * Math.PI) * (P.amp || 0) * (P.run ? 0.075 : 0.02),
+    tp =
+      P.pitch +
+      Math.sin(nx * 1.3) * sw * 0.6 -
+      Math.abs(Math.sin(P.step * Math.PI)) * (P.amp || 0) * (P.run ? 0.06 : 0.014) +
+      T.crank * Math.sin(G.time * 25) * 0.05 -
+      (T.swap > 0 ? 0.5 : 0);
+  T.vy += (angDiff(ty, T.yaw) * 95 - T.vy * 12.5) * dt;
+  T.vp += ((tp - T.pitch) * 95 - T.vp * 12.5) * dt;
+  T.yaw += T.vy * dt;
+  T.pitch += T.vp * dt;
+  const dy = angDiff(T.yaw, P.yaw);
+  if (Math.abs(dy) > 0.55) T.yaw = P.yaw + Math.sign(dy) * 0.55;
+  T.pitch = clamp(T.pitch, P.pitch - 0.5, P.pitch + 0.5);
+}
+
+/* ---------- camera ---------- */
+const n1 = (t, s) =>
+  Math.sin(t * 1.0 + s) * 0.5 + Math.sin(t * 2.13 + s * 1.7) * 0.3 + Math.sin(t * 4.71 + s * 2.9) * 0.2;
+function camera(dt) {
+  const zt = K.zoom || In.zoom ? 1 : In.wheel,
+    dz = clamp(zt - C.zoom, -1, 1),
+    servo = Math.abs(dz) > 0.01 ? 1 : 0;
+  C.zoom = clamp(C.zoom + Math.sign(dz) * Math.min(Math.abs(dz), dt * 1.15), 0, 1);
+  C.servo = servo;
+  if (servo && C.zoom > 0.1) C.focT = -1;
+  C.yaw += angDiff(P.yaw, C.yaw) * ease(24, dt);
+  C.pitch += (P.pitch - C.pitch) * ease(24, dt);
+  const sh = Opt.shake ? 1 : 0.25,
+    a = P.amp || 0,
+    z = lerp(1, 0.3, C.zoom),
+    st = Math.PI * P.step,
+    up = Math.abs(Math.sin(st)),
+    t = G.time;
+  const by = up * a * (P.run ? 0.085 : P.crouch ? 0.02 : 0.042) + C.kick * 0.045,
+    bx = Math.sin(st) * a * (P.run ? 0.055 : 0.024);
+  const er = P.run ? 1 : 0;
+  C.er = lerp(C.er || 0, er, ease(3, dt));
+  const hand = 0.0065 + C.fear * 0.006 + P.ex * 0.006 + T.crank * 0.008;
+  const jy = (n1(t * 1.1, 1) * hand + C.er * (n1(t * 9, 3) * 0.03 + Math.sin(st) * 0.022)) * sh * z,
+    jp =
+      (n1(t * 1.3, 5) * hand +
+        C.er * n1(t * 11, 7) * 0.034 -
+        up * a * 0.01 +
+        C.kick * 0.03 +
+        Math.sin(t * 1.9) * P.ex * 0.012) *
+      sh *
+      z;
+  C.roll = lerp(
+    C.roll,
+    (Math.sin(st) * a * (P.run ? 0.026 : 0.008) + n1(t * 0.9, 9) * 0.008 + C.er * n1(t * 8, 11) * 0.022) *
+      sh -
+      T.vy * 0.004,
+    ease(12, dt),
+  );
+  const s = Math.sin(P.yaw),
+    c = Math.cos(P.yaw);
+  cam.position.set(P.x + c * bx * sh, P.h + by * sh, P.z - s * bx * sh);
+  cam.rotation.set(C.pitch + jp, C.yaw + jy, C.roll);
+  finishCam(dt);
+}
+function finishCam(dt) {
+  const f0 = cam.aspect < 1 ? 76 : 63;
+  cam.fov = (Math.atan(Math.tan((f0 * Math.PI) / 360) * lerp(1, 0.2, Math.pow(C.zoom, 0.8))) * 360) / Math.PI;
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld();
+  cam.getWorldDirection(fwd);
+  // autofocus works in dioptres: waits, racks, overshoots, settles
+  const r = World.ray(cam.position.x, cam.position.y, cam.position.z, fwd.x, fwd.y, fwd.z, 60);
+  C.see = r.t;
+  C.meter = r.t;
+  let want = 1 / clamp(r.t, 0.35, 40);
+  for (const e of G.mode === 'play' ? [...stills, moth] : [])
+    if (e) {
+      const dx = e.x - P.x,
+        dz = e.z - P.z,
+        d = Math.hypot(dx, dz);
+      if (d < r.t && d < 16 && (dx * fwd.x + dz * fwd.z) / d > 0.975)
+        C.meter = Math.min(C.meter, e === moth ? d + 3 : d * 1.5 + 0.4);
+    }
+  if (C.subject) {
+    C.meter = Math.min(C.meter, C.subject);
+    want = 1 / clamp(C.subject, 0.35, 40);
+    C.subject = 0;
+  }
+  if (C.focT < 0 || Math.abs(want - C.focT) > 0.045 + C.focT * 0.12) {
+    C.wait = (C.wait || 0) + dt;
+    if (C.wait > (C.focT < 0 ? 0.5 : 0.22)) {
+      C.focT = want;
+      C.wait = 0;
+      if (R() < 0.5) Sound.play('tick', 0.012, 0.45);
+    }
+  } else C.wait = 0;
+  C.huntIn -= dt;
+  if (C.huntIn < 0) {
+    C.huntIn = 9 + R() * 20 - C.fear * 6;
+    C.hunt = 0.7;
+  }
+  C.hunt = Math.max(0, C.hunt - dt);
+  const dark = T.lvl < 0.1 ? 1 : 0,
+    goal = Math.max(
+      0.02,
+      Math.max(C.focT, 0.02) +
+        (C.hunt > 0 ? Math.sin(C.hunt * 16) * 0.28 : 0) +
+        dark * Math.sin(G.time * 2.3) * 0.22 +
+        C.g * Math.sin(G.time * 9) * 0.9,
+    );
+  C.focV += ((goal - C.foc) * 110 - C.focV * 11.5) * dt;
+  C.foc = clamp(C.foc + C.focV * dt, 0.015, 3);
+}
+
+/* ---------- the things in the dark ---------- */
+function around(f, lo, hi, tries, ok) {
+  for (let q = 0; q < tries; q++) {
+    const i = Math.floor(R() * f.D.length),
+      d = f.D[i];
+    if (d < lo || d > hi) continue;
+    const x = f.x0 + (i % f.n) + 0.5,
+      z = f.z0 + Math.floor(i / f.n) + 0.5;
+    if (ok(x, z)) return [x, z];
+  }
+  return null;
+}
+function addStill() {
+  const p = around(
+    S.pf,
+    16,
+    38,
+    400,
+    (x, z) => !World.los(P.x, P.z, x, z) && Math.hypot(x - P.x, z - P.z) > 11,
+  );
+  if (!p) return;
+  const g = new THREE.Group(),
+    m = stillGeo.map((q) => {
+      const k = new THREE.Mesh(q, M.still);
+      k.visible = false;
+      g.add(k);
+      return k;
+    });
+  m[0].visible = true;
+  scene.add(g);
+  stills.push({
+    g,
+    m,
+    x: p[0],
+    z: p[1],
+    pose: 0,
+    lit: 0,
+    moved: 9,
+    since: 0,
+    scr: 0,
+    kx: P.x,
+    kz: P.z,
+    was: false,
+    life: 0,
+    yaw: R() * TAU,
+  });
+}
+function setPose(s, d) {
+  let n = d < 2.6 ? 3 : d < 6 ? (R() < 0.6 ? 2 : 3) : [0, 0, 1, 2][Math.floor(R() * 4)];
+  s.m[s.pose].visible = false;
+  s.pose = n;
+  s.m[n].visible = true;
+}
+function runStill(s, dt) {
+  const d = Math.hypot(s.x - P.x, s.z - P.z),
+    l = lit(s.x, s.z);
+  s.life += dt;
+  s.d = d;
+  if (l) {
+    s.lit += dt;
+    s.known = true;
+    if (!s.was) {
+      if (s.moved > 1.2 && d < 8 && S.t - (S.sting || -99) > 7) {
+        S.sting = S.t;
+        Sound.play('sting', 0.42 * (1 - d / 14), 0.75 + R() * 0.3, 0.5);
+        glitch(0.75, 0.35);
+        C.hunt = 0.9;
+      }
+      s.moved = 0;
+    }
+    s.was = true;
+    if (d < 16) C.subject = R() < 0.6 ? d : 0;
+    return;
+  }
+  if (s.was) {
+    s.was = false;
+    s.since = 0;
+    if (s.lit > 7 + S.stage * 1.5) {
+      s.dead = true;
+      return;
+    }
+  }
+  s.since += dt;
+  if (torchLit() && d < 30) {
+    s.kx = P.x;
+    s.kz = P.z;
+  }
+  const calmed = S.calm > 0 ? 0.5 : 1,
+    v =
+      (torchLit() ? lerp(2.1 + S.stage * 0.32, 1.35 + S.stage * 0.12, smooth(6, 15, d)) : 1.05) *
+      calmed *
+      smooth(0.05, 0.35, s.since);
+  const f =
+    Math.hypot(s.kx - P.x, s.kz - P.z) < 2
+      ? S.pf
+      : s.f && s.fk === s.kx + s.kz
+        ? s.f
+        : ((s.fk = s.kx + s.kz), (s.f = World.field(s.kx, s.kz, 36)));
+  const shy = !s.known && s.life < 40,
+    w = shy && d < 3 ? null : World.descend(f, s.x, s.z);
+  if (shy && d < 3) {
+    if (d < 2.2) {
+      s.x += ((s.x - P.x) / d) * dt;
+      s.z += ((s.z - P.z) / d) * dt;
+    }
+  } else if (w) {
+    const dx = w[0] - s.x,
+      dz = w[1] - s.z,
+      q = Math.hypot(dx, dz) || 1,
+      m = Math.min(q, v * dt);
+    s.x += (dx / q) * m;
+    s.z += (dz / q) * m;
+    s.moved += m;
+    s.scr -= m;
+  } else if (d < 3 && torchLit()) {
+    const m = v * dt;
+    s.x += ((P.x - s.x) / d) * m;
+    s.z += ((P.z - s.z) / d) * m;
+    s.moved += m;
+    s.scr -= m;
+  } else if (s.kx !== P.x && f.at(s.x, s.z) <= 0) {
+    const a = R() * TAU;
+    s.kx = s.x + Math.cos(a) * 6;
+    s.kz = s.z + Math.sin(a) * 6;
+    if (!World.open(s.kx, s.kz)) {
+      s.kx = s.x;
+      s.kz = s.z;
+    }
+  }
+  World.collide(s, 0.28);
+  s.yaw = Math.atan2(P.x - s.x, P.z - s.z);
+  if (s.scr <= 0) {
+    s.scr = 0.55 + R() * 0.5;
+    Sound.spot('scrape', s.x, 0.1, s.z, { g: 0.75, ref: 2.4, rate: 0.8 + R() * 0.3 });
+    if (R() < 0.4) Sound.spot('tick', s.x, 1.4, s.z, { g: 0.4, when: 0.2 });
+    setPose(s, d);
+  }
+  if (d < 0.95 && !shy) return die('still', s);
+  if (d > 62) s.dead = true;
+}
+function addMoth() {
+  const p = around(
+    S.pf,
+    30,
+    70,
+    600,
+    (x, z) => !World.los(P.x, P.z, x, z) && Math.hypot(x - P.x, z - P.z) > 20,
+  );
+  if (!p) return;
+  const o = new Creatures.Moth(M.moth, mothGeo);
+  scene.add(o.g);
+  moth = {
+    o,
+    x: p[0],
+    z: p[1],
+    state: 'roam',
+    tx: P.x,
+    tz: P.z,
+    wait: 0,
+    life: 0,
+    lost: 0,
+    loop: Sound.emitter('rasp', 2.6),
+    head: 0,
+    agit: 0,
+    clickIn: 2,
+    ft: 0,
+  };
+  o.x = moth.x;
+  o.z = moth.z;
+  o.plant();
+  o.onStep = (x, z, sp) =>
+    Sound.spot('tap', x, 0, z, { g: 0.35 + sp * 0.16, rate: 0.8 + R() * 0.35, ref: 2.4 });
+  Sound.spot('call', moth.x, 1, moth.z, { g: 1.3, ref: 9, wet: 1.2 });
+}
+function runMoth(m, dt) {
+  const d = Math.hypot(m.x - P.x, m.z - P.z),
+    on = torchLit();
+  m.d = d;
+  m.life += dt;
+  m.f0 = S.pf;
+  const see = on && d < 48 && World.los(m.x, m.z, P.x, P.z),
+    spill =
+      on &&
+      !see &&
+      T.lvl > 0.2 &&
+      Math.hypot(beam.x - m.x, beam.z - m.z) < 26 &&
+      World.los(m.x, m.z, beam.x, beam.z);
+  if (see) {
+    if (m.state !== 'hunt') {
+      Sound.spot('call', m.x, 1, m.z, { g: 1.5, ref: 7, rate: 1.7, wet: 1 });
+      if (d < 14) glitch(0.5, 0.3);
+      hint(
+        'moth',
+        In.touch
+          ? 'Torch off. Step out of its way. Stay quiet.'
+          : 'F  torch off.  C  crouch away. Stay quiet.',
+        6,
+      );
+      S.chased = 1;
+    }
+    m.state = 'hunt';
+    m.tx = P.x;
+    m.tz = P.z;
+    m.lost = 0;
+  } else if (spill && m.state !== 'hunt') {
+    m.state = 'look';
+    m.tx = beam.x;
+    m.tz = beam.z;
+    m.wait = 0;
+  } else if (m.state === 'hunt') {
+    m.lost += dt;
+    if (m.lost < 0.35) {
+      m.tx = P.x;
+      m.tz = P.z;
+    }
+    if (d < 3 && S.lastNoise > 5) {
+      m.tx = P.x;
+      m.tz = P.z;
+      m.lost = 0;
+    }
+    if (m.lost > 7) m.state = 'look';
+  }
+  S.lastNoise = Math.max(0, S.lastNoise - dt * 20);
+  m.ft -= dt;
+  const near = Math.hypot(m.tx - P.x, m.tz - P.z) < 0.8;
+  if (!near && (!m.f || m.ft < 0 || m.fk !== m.tx + m.tz)) {
+    m.f = World.field(m.tx, m.tz, 60);
+    m.fk = m.tx + m.tz;
+    m.ft = 0.4;
+  }
+  const f = near ? S.pf : m.f,
+    w = World.descend(f, m.x, m.z),
+    arr = Math.hypot(m.tx - m.x, m.tz - m.z) < 1.1;
+  let v = m.state === 'hunt' ? 4.55 + S.stage * 0.12 : m.state === 'look' ? 2.7 : 1.7;
+  if (S.calm > 0 && m.state === 'roam') v = 2.4;
+  if (m.wait > 0) {
+    m.wait -= dt;
+    v = 0;
+    if (m.wait <= 0) {
+      m.sweeps = (m.sweeps || 0) - 1;
+      if (m.sweeps > 0) wander(m, 7);
+      else {
+        m.state = 'roam';
+        if (S.chased) {
+          S.chased = 0;
+          S.calm = 26 - S.stage * 3;
+        }
+        wander(m, 40);
+      }
+    }
+  } else if (arr || (!w && f.at(m.x, m.z) <= 0)) {
+    if (m.state === 'roam') wander(m, S.calm > 0 ? 60 : 26);
+    else {
+      if (m.state === 'hunt' || !m.sweeps || m.sweeps < 1) m.sweeps = 3;
+      m.state = 'look';
+      m.wait = 1.4 + R() * 1.8;
+      Sound.spot('call', m.x, 0.8, m.z, { g: 0.5, ref: 4, rate: 1.9 });
+    }
+  }
+  m.sp = lerp(m.sp || 0, v, ease(v > (m.sp || 0) ? 3 : 7, dt));
+  let gx = 0,
+    gz = 0;
+  if (w && !arr) {
+    gx = w[0] - m.x;
+    gz = w[1] - m.z;
+  } else if (m.state === 'hunt' && d < 4) {
+    gx = P.x - m.x;
+    gz = P.z - m.z;
+  }
+  const q = Math.hypot(gx, gz);
+  if (q > 0.02) {
+    const k = Math.min(q, m.sp * dt);
+    m.x += (gx / q) * k;
+    m.z += (gz / q) * k;
+    m.o.yaw += angDiff(Math.atan2(gx, gz), m.o.yaw) * ease(7, dt);
+  }
+  World.collide(m, 0.42);
+  m.agit = lerp(m.agit, m.state === 'hunt' ? 1 : m.wait > 0 ? 0.3 : 0.1, ease(3, dt));
+  m.head = lerp(m.head, m.wait > 0 ? Math.sin(m.life * 2.6) * 1.5 : 0, ease(4, dt));
+  m.o.x = m.x;
+  m.o.z = m.z;
+  m.o.h = lerp(m.o.h, m.state === 'hunt' ? 0.96 : m.wait > 0 ? 0.62 : 0.78, ease(3, dt));
+  m.o.pose(dt, m.agit, m.head);
+  m.loop && m.loop.move(m.x, 0.9, m.z, m.state === 'hunt' ? 1.5 : 0.85, m.state === 'hunt' ? 1.5 : 1);
+  m.clickIn -= dt;
+  if (m.clickIn < 0) {
+    m.clickIn = 0.5 + R() * 2.4;
+    const n = 2 + Math.floor(R() * 5);
+    for (let i = 0; i < n; i++)
+      Sound.spot('tick', m.x, 1, m.z, { g: 0.45, rate: 0.5 + R() * 0.2, when: i * 0.055 });
+  }
+  if (d < 1.12 && (m.state === 'hunt' || on || S.lastNoise > 1 || d < 0.7)) return die('moth', m);
+  if (d < 9 && !on) hint('hide', In.touch ? 'Keep still' : 'Keep still. It is listening.', 4);
+  if (d > 85 || (m.life > 95 && m.state === 'roam' && d > 26 && !World.los(m.x, m.z, P.x, P.z)))
+    m.dead = true;
+}
+function wander(m, r) {
+  for (let q = 0; q < 40; q++) {
+    const a = R() * TAU,
+      k = (0.4 + R() * 0.6) * r,
+      cx = r > 12 ? P.x : m.x,
+      cz = r > 12 ? P.z : m.z,
+      x = cx + Math.cos(a) * k,
+      z = cz + Math.sin(a) * k;
+    if (World.open(x, z) && (S.calm <= 0 || r < 12 || Math.hypot(x - P.x, z - P.z) > 24)) {
+      m.tx = x;
+      m.tz = z;
+      m.fk = 0;
+      return;
+    }
+  }
+}
+function dropMoth() {
+  scene.remove(moth.o.g);
+  moth.loop && moth.loop.stop();
+  moth = null;
+}
+
+/* glimpses: something crosses the edge of the beam and is gone */
+function glimpse() {
+  const by = T.yaw;
+  for (let q = 0; q < 70; q++) {
+    const s = R() < 0.5 ? -1 : 1,
+      a = by + s * (0.27 + R() * 0.17),
+      d = 6 + R() * 11,
+      x = P.x - Math.sin(a) * d,
+      z = P.z - Math.cos(a) * d;
+    if (!World.open(x, z) || !World.los(P.x, P.z, x, z)) continue;
+    let end = null;
+    for (let k = 0; k < 6 && !end; k++) {
+      const b = a - (s * Math.PI) / 2 + (R() - 0.5) * 1.4,
+        l = 2 + R() * 3.5,
+        ex = x + Math.sin(b) * l * -1,
+        ez = z - Math.cos(b) * l;
+      const e2x = x - Math.sin(a + s * (1.2 + R() * 0.8)) * l,
+        e2z = z - Math.cos(a + s * (1.2 + R() * 0.8)) * l;
+      for (const [X, Z] of [
+        [e2x, e2z],
+        [ex, ez],
+      ])
+        if (World.open(X, Z) && World.los(x, z, X, Z) && !lit(X, Z, 0.3)) {
+          end = [X, Z, !World.los(P.x, P.z, X, Z)];
+          break;
+        }
+    }
+    if (!end) continue;
+    E.shade = {
+      x,
+      z,
+      ex: end[0],
+      ez: end[1],
+      t: 0,
+      life: Math.hypot(end[0] - x, end[1] - z) / 6.2 + 0.12,
+      kind: 'run',
+    };
+    Sound.spot('whoosh', x, 1.4, z, { g: 0.75, ref: 3 });
+    for (let i = 0; i < 3; i++)
+      Sound.spot('soft', end[0], 0, end[1], { g: 0.6, when: 0.12 + i * 0.17, rate: 0.8 });
+    return true;
+  }
+  return false;
+}
+function runShade(dt) {
+  const h = E.shade;
+  if (!h) return;
+  h.t += dt;
+  const k = clamp(h.t / h.life, 0, 1);
+  shade.visible = true;
+  if (h.kind === 'run') {
+    const x = lerp(h.x, h.ex, k),
+      z = lerp(h.z, h.ez, k);
+    shade.position.set(x, 0, z);
+    shade.rotation.set(0.16, Math.atan2(h.ex - h.x, h.ez - h.z), Math.sin(h.t * 30) * 0.03);
+    M.shade.uniforms.uGone.value = 0.02 + smooth(0.72, 1, k) * 0.9;
+    if (lit(x, z, 0.24) && k < 0.7) {
+      h.t = h.life * 0.7;
+      glitch(0.28, 0.12);
+    }
+  } else {
+    shade.position.set(h.x, 0, h.z);
+    shade.rotation.set(0, Math.atan2(P.x - h.x, P.z - h.z), 0);
+    const d = Math.hypot(h.x - P.x, h.z - P.z);
+    M.shade.uniforms.uGone.value = 0.02 + smooth(0.86, 1, k) * 0.9;
+    if (C.zoom < 0.25 || d < 12) h.t = Math.max(h.t, h.life * 0.9);
+    C.subject = d;
+  }
+  if (k >= 1) {
+    E.shade = null;
+    shade.visible = false;
+    if (h.kind === 'stand') {
+      glitch(0.6, 0.4);
+      Sound.play('whoosh', 0.25, 0.6, 0.5);
+      C.hunt = 0.7;
+    }
+  }
+}
+/* a second set of steps, half a beat late, that stops just after you do */
+function echoStep() {
+  if (S.stage < 1 || (S.calm > 0 && S.stage > 1)) return;
+  if (S.stepEcho > 0) return;
+  if (S.echoN === undefined || S.echoN <= 0) {
+    S.echoN = 5 + Math.floor(R() * 7);
+    S.echoD = 7 + R() * 5;
+  }
+  S.echoN--;
+  if (S.echoN <= 0) {
+    S.stepEcho = 22 + R() * 30 - S.stage * 4;
+    return;
+  }
+  behind(S.echoD - (S.stage > 1 ? 1.5 : 0), 0.28 + R() * 0.05);
+}
+function behind(d, when) {
+  for (let k = d; k > 2; k -= 1) {
+    const x = P.x + Math.sin(P.yaw) * k,
+      z = P.z + Math.cos(P.yaw) * k;
+    if (World.open(x, z) || k < 3.1) {
+      Sound.spot('step', x, 0, z, { g: 0.62, rate: 0.84, ref: 2.6, when, wet: 0.9 });
+      return;
+    }
+  }
+}
+
+/* the plan changes where nobody is looking */
+const unseen = (x, z, m = -0.12) => {
+  const dx = x - P.x,
+    dz = z - P.z,
+    l = Math.hypot(dx, dz) || 1;
+  return (dx * -Math.sin(P.yaw) + dz * -Math.cos(P.yaw)) / l < m;
+};
+function shiftRooms() {
+  const c = [...World.regions.values()].filter(
+    (g) =>
+      g.kind === 3 &&
+      g.seen &&
+      (!target || g.key !== target.key) &&
+      !(P.x > g.x - 3 && P.z > g.z - 3 && P.x < g.x + g.w + 3 && P.z < g.z + g.d + 3) &&
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+        [0.5, 0.5],
+      ].every(([a, b]) => unseen(g.x + a * g.w, g.z + b * g.d, 0)),
+  );
+  if (!c.length) return false;
+  const g = c[Math.floor(R() * c.length)];
+  World.shift(g);
+  S.shifts++;
+  S.pfAt = 0;
+  for (const e of [...stills, moth])
+    if (e && !World.open(e.x, e.z)) {
+      if (e === moth) moth.dead = true;
+      else e.dead = true;
+    }
+  Sound.spot('grind', g.x + g.w / 2, 1, g.z + g.d / 2, { g: 0.9, ref: 9, wet: 1 });
+  return true;
+}
+function trackDoor() {
+  // remember the last doorway walked through, then brick it up
+  const x = Math.floor(P.x),
+    z = Math.floor(P.z),
+    h = World.cell(x, z);
+  if (h && h <= 6)
+    for (const [a, b] of [
+      [1, 0],
+      [0, 1],
+    ]) {
+      let i = 0,
+        j = 0;
+      while (i < 4 && World.cell(x - a * (i + 1), z - b * (i + 1))) i++;
+      while (j < 4 && World.cell(x + a * (j + 1), z + b * (j + 1))) j++;
+      if (i + j < 4) {
+        const g = [];
+        for (let k = -i; k <= j; k++) g.push([x + a * k, z + b * k]);
+        if (!World.cell(x + b, z + a) || !World.cell(x - b, z - a)) continue;
+        S.door = { g, x: x + 0.5, z: z + 0.5, t: S.t };
+      }
+    }
+  const D = S.door;
+  if (!D || S.shiftIn > 0 || S.stage < 1) return;
+  const d = Math.hypot(D.x - P.x, D.z - P.z);
+  if (d > 16) {
+    S.door = null;
+    return;
+  }
+  if (
+    d < 3.2 ||
+    !D.g.every(([a, b]) => unseen(a + 0.5, b + 0.5, -0.25)) ||
+    stills.some((s) => Math.hypot(s.x - D.x, s.z - D.z) < 2) ||
+    (moth && moth.d < 20)
+  )
+    return;
+  const old = D.g.map(([a, b]) => World.cell(a, b));
+  World.setCells(D.g, 0);
+  const f = World.field(P.x, P.z, 40);
+  if (
+    f.count < 900 ||
+    (target &&
+      Math.max(Math.abs(target.x - P.x), Math.abs(target.z - P.z)) < 39 &&
+      f.at(target.x, target.z) < 0)
+  ) {
+    D.g.forEach((c, i) => World.setCells([c], old[i]));
+    S.door = null;
+    return;
+  }
+  S.door = null;
+  S.shiftIn = 34 + R() * 40 - S.stage * 5;
+  S.shifts++;
+  S.pfAt = 0;
+  Sound.spot('thud', D.x, 0.5, D.z, { g: 0.34, ref: 3, wet: 0.9 });
+}
+
+/* ---------- director ---------- */
+function director(dt) {
+  S.t += dt;
+  S.stage = stageOf();
+  S.calm -= dt;
+  for (const k of ['shadeIn', 'stepEcho', 'shiftIn', 'soundIn', 'osdIn']) S[k] -= dt;
+  if ((S.pfAt -= dt) < 0 || !S.pf || !S.pfAt) {
+    S.pfAt = 0.25;
+    S.pf = World.field(P.x, P.z, 48);
+    const g = World.regionAt(Math.floor(P.x), Math.floor(P.z));
+    g.seen = true;
+  }
+  // the next camera
+  if (S.placeIn > 0) {
+    S.placeIn -= dt;
+  } else if (!target) placeCam(S.tapes ? 85 : 58, S.tapes ? 135 : 88);
+  if (target) {
+    const d = Math.hypot(target.x - P.x, target.z - P.z);
+    if (d > 125 || !World.open(target.x, target.z)) target = null;
+    else {
+      const on = G.time % 1.4 < 0.8,
+        x = target.x + Math.sin(target.r) * 0.02,
+        z = target.z + Math.cos(target.r) * 0.02;
+      led.position.set(x, 0.2, z);
+      led.visible = on;
+      U.uRP.value.set(x, 0.26, z);
+      U.uRI.value = on ? 1 : 0;
+      target.beep -= dt;
+      if (target.beep < 0) {
+        target.beep = S.tapes >= 5 ? 2.2 : 3.6;
+        Sound.spot('beep', target.x, 0.2, target.z, { g: 0.5, ref: 5.5, wet: 0.55 });
+      }
+      if (S.t > 9) hint('goal', 'Another camera is still recording. Listen for it.', 7);
+      if (S.t > 26 && d > 14)
+        hint(
+          'zoom',
+          In.touch
+            ? 'Hold Zoom to hear further ahead'
+            : 'Hold right mouse to zoom. The mic hears further ahead.',
+          8,
+        );
+    }
+  }
+  if (S.t > 3)
+    hint(
+      'move',
+      In.touch ? 'Left thumb walks, right thumb looks' : 'WASD walk   Shift run   C crouch   F torch',
+      6,
+    );
+  // paranoia
+  if (S.stage >= 1 && S.shadeIn < 0 && !E.shade && T.lvl > 0.4)
+    S.shadeIn = glimpse() ? Math.max(9, 17 + R() * 26 - S.stage * 4) : 1.2;
+  if (C.zoom > 0.75 && T.lvl > 0.4 && S.stage >= 1) {
+    S.zoomHold += dt;
+    if (S.zoomHold > 1.1 && !E.shade && S.t - S.figure > 50 && C.see > 17) {
+      const d = Math.min(C.see - 1.5, 27),
+        x = cam.position.x + fwd.x * d,
+        z = cam.position.z + fwd.z * d;
+      if (World.open(x, z) && World.los(P.x, P.z, x, z)) {
+        S.figure = S.t;
+        E.shade = { x, z, t: 0, life: 1.5 + R() * 0.8, kind: 'stand' };
+      }
+    }
+  } else S.zoomHold = 0;
+  if (S.soundIn < 0) {
+    S.soundIn = 9 + R() * 20 - S.stage * 2;
+    const a = R() * TAU,
+      d = 14 + R() * 26,
+      x = P.x + Math.sin(a) * d,
+      z = P.z + Math.cos(a) * d,
+      k = R();
+    if (k < 0.4) Sound.spot('thud', x, 1, z, { g: 0.8, ref: 6, wet: 1 });
+    else if (k < 0.7) {
+      const n = 3 + Math.floor(R() * 5);
+      for (let i = 0; i < n; i++)
+        Sound.spot('step', x + Math.cos(a) * i * 0.7, 0, z - Math.sin(a) * i * 0.7, {
+          g: 0.9,
+          ref: 3.4,
+          when: i * 0.52,
+          rate: 0.82,
+          wet: 1,
+        });
+    } else if (S.stage > 0 && k < 0.85) Sound.spot('grind', x, 1, z, { g: 0.7, ref: 6, wet: 1 });
+    else Sound.spot('scrape', x, 1, z, { g: 0.8, ref: 4, wet: 1, rate: 0.6 });
+  }
+  if (S.shiftIn < 0 && S.stage >= 1 && R() < dt * 0.5 && shiftRooms())
+    S.shiftIn = 30 + R() * 40 - S.stage * 5;
+  if (S.osdIn < 0) {
+    S.osdIn = 45 + R() * 70 - S.stage * 8;
+    S.osd = { k: Math.floor(R() * 3), t: 0.5 + R() * 0.9 };
+    glitch(0.22, 0.08);
+  }
+  trackDoor();
+  // threats
+  for (let i = stills.length; i--;)
+    if (stills[i].dead) {
+      scene.remove(stills[i].g);
+      stills.splice(i, 1);
+      S.stillIn = 24 - S.stage * 4 + R() * 14;
+    }
+  if (moth && moth.dead) {
+    dropMoth();
+    S.mothIn = 26 + R() * 24 - S.stage * 4;
+  }
+  if (S.calm <= 0 && S.stage >= 2) {
+    S.stillIn = (S.stillIn === undefined ? 6 : S.stillIn) - dt;
+    if (S.stillIn < 0 && stills.length < (S.stage >= 4 ? 2 : 1) && !(moth && moth.state === 'hunt')) {
+      S.stillIn = 14;
+      addStill();
+    }
+  }
+  if (S.calm <= 0 && S.stage >= 3 && !moth) {
+    S.mothIn = (S.mothIn === undefined ? 8 : S.mothIn) - dt;
+    if (S.mothIn < 0) {
+      S.mothIn = 6;
+      addMoth();
+    }
+  }
+  for (const s of stills) {
+    if (G.mode !== 'play') return;
+    runStill(s, dt);
+    s.g.position.set(s.x, 0, s.z);
+    s.g.rotation.y = s.yaw;
+  }
+  if (moth && G.mode === 'play') runMoth(moth, dt);
+  if (G.mode !== 'play') return;
+  runShade(dt);
+  // fear drives static, focus loss, heartbeat
+  let n = 0;
+  for (const s of stills) n = Math.max(n, clamp(1 - s.d / 7.5, 0, 1) ** 1.6 * 0.85);
+  if (moth)
+    n = Math.max(
+      n,
+      clamp(1 - moth.d / 13, 0, 1) ** 1.4,
+      moth.state === 'hunt' ? clamp(1 - moth.d / 30, 0, 1) * 0.4 : 0,
+    );
+  C.near = lerp(C.near || 0, n, ease(4, dt));
+  C.fear = lerp(C.fear || 0, clamp(n * 1.3 + S.stage * 0.06, 0, 1), ease(1.5, dt));
+  P.hb = (P.hb || 0) - dt;
+  if (P.hb < 0) {
+    P.hb = lerp(1.05, 0.42, C.fear);
+    if (C.fear > 0.25) Sound.play('heart', C.fear * 0.7, 1);
+  }
+  // batteries
+  if ((S.batAt = (S.batAt || 0) - dt) < 0) {
+    S.batAt = 0.3;
+    S.bats = World.nearby(P.x, P.z, 26).slice(0, 16);
+    batPool.forEach((m, i) => {
+      const b = S.bats[i];
+      m.visible = !!b;
+      if (b) {
+        m.position.set(b.x, 0, b.z);
+        m.rotation.y = b.r;
+      }
+    });
+  }
+  prompt = null;
+  let best = 1.75;
+  const facing = (x, z) => {
+    const d = Math.hypot(x - P.x, z - P.z);
+    return d < 0.7 || !unseen(x, z, 0.45) ? d : 9;
+  };
+  for (const b of S.bats || []) {
+    const d = facing(b.x, b.z);
+    if (d < best && !World.picked.has(b.id)) {
+      best = d;
+      prompt = { kind: 'bat', it: b, text: 'Battery' };
+    }
+  }
+  if (target) {
+    const d = facing(target.x, target.z);
+    if (d < best + 0.3) prompt = { kind: 'cam', text: S.tapes >= 5 ? 'Tape 6' : 'Take the tape' };
+  }
+}
+
+/* ---------- endings ---------- */
+function die(kind, e) {
+  G.mode = 'dead';
+  G.end = { kind, t: 0, yaw: C.yaw, x: P.x, z: P.z, e };
+  Sound.play('scream', 0.95, kind === 'moth' ? 0.82 : 1.1, 0.5);
+  Sound.play('sting', 0.7, 0.6, 0.4);
+  S.osd = null;
+  note = null;
+  prompt = null;
+  if (moth && moth.loop) {
+    moth.loop.stop();
+    moth.loop = null;
+  }
+}
+function deadFrame(dt) {
+  const D = G.end;
+  D.t += dt;
+  const t = D.t,
+    e = D.e,
+    A = 0.85,
+    s = Math.sin(D.yaw),
+    c = Math.cos(D.yaw);
+  C.zoom = Math.max(0, C.zoom - dt * 5);
+  if (t < A) {
+    const k = smooth(0, 0.22, t),
+      q = lerp(1.5, D.kind === 'moth' ? 0.5 : 0.52, k) + Math.sin(t * 41) * 0.02,
+      sh = Opt.shake ? 0.03 : 0.006;
+    cam.position.set(D.x + (R() - 0.5) * sh, 1.6 + (R() - 0.5) * sh, D.z + (R() - 0.5) * sh);
+    cam.rotation.set(
+      (R() - 0.5) * sh * 1.6,
+      D.yaw + (R() - 0.5) * sh * 1.6,
+      Math.sin(t * 37) * 0.06 * (Opt.shake ? 1 : 0.2),
+    );
+    T.yaw = D.yaw + 0.02;
+    T.pitch = 0;
+    T.lvl = Opt.flash ? 0.5 + 0.4 * (R() < 0.7) : 0.7;
+    const ex = D.x - s * q,
+      ez = D.z - c * q;
+    if (D.kind === 'still') {
+      e.m.forEach((m, i) => {
+        m.visible = i === 3;
+      });
+      e.g.position.set(ex - s * 0.36, 1.6 - 1.665, ez - c * 0.36);
+      e.g.rotation.set(0, D.yaw, Math.sin(t * 60) * 0.03);
+    } else {
+      const o = e.o;
+      o.legs.forEach((l) => {
+        l.up.visible = l.lo.visible = l.cl.visible = false;
+      });
+      o.body.position.set(ex - s * 0.88, 1.56, ez - c * 0.88);
+      o.body.rotation.set(-0.12 + Math.sin(t * 50) * 0.05, D.yaw, Math.sin(t * 43) * 0.12, 'YXZ');
+    }
+    C.blip = 0.5 + 0.5 * smooth(0.35, A, t);
+    C.st = 0.15 + 0.65 * smooth(0.45, A, t);
+    C.subject = q;
+    C.fear = 1;
+    finishCam(dt);
+    C.meter = 2.6;
+    C.foc = lerp(1 / q, 3, 0.5 + 0.5 * Math.sin(t * 15));
+  } else {
+    if (!D.fell) {
+      D.fell = 1;
+      Sound.play('thud', 0.9, 1.6, 0.7);
+      Sound.play('clack', 1, 0.6, 0.4);
+      if (D.kind === 'still') e.g.visible = false;
+      else e.o.g.visible = false;
+      C.blip = 1;
+      C.st = 0.9;
+    }
+    const u = t - A,
+      k = Math.min(1, u / 0.32),
+      b = Math.abs(Math.sin(u * 9)) * Math.exp(-u * 6) * 0.16;
+    cam.position.set(D.x, lerp(1.5, 0.13, k * k) + b, D.z);
+    cam.rotation.set(lerp(0, 0.04, k), D.yaw + k * 0.5, lerp(0, 1.42, k) + b);
+    T.yaw = D.yaw + 0.5 + 0.16 * k;
+    T.pitch = -0.02;
+    T.lvl = (u > 3.3 ? 0 : 0.55) * (R() < 0.06 ? 0.2 : 1);
+    if (u > 1 && !D.drag) {
+      D.drag = 1;
+      for (let i = 0; i < 5; i++)
+        Sound.spot(D.kind === 'still' ? 'scrape' : 'tap', D.x - s * (2 + i), 0, D.z - c * (2 + i), {
+          g: 1,
+          when: i * 0.42,
+          rate: 0.7,
+        });
+    }
+    C.near = 0;
+    C.blip = Math.max(C.blip, u > 3 ? (u - 3) * 0.5 : 0.1);
+    C.st = Math.max(C.st, u > 3 ? (u - 3) * 0.5 : 0);
+    P.h = 0.13;
+    finishCam(dt);
+    if (u > 4.6) over(false);
+  }
+}
+function finish() {
+  // the sixth camera is yours
+  G.mode = 'finale';
+  G.end = { t: 0, x: target.x, z: target.z, px: P.x, pz: P.z };
+  for (const s of stills) s.g.visible = false;
+  if (moth) dropMoth();
+  camProp.visible = led.visible = false;
+  U.uRI.value = 0;
+  target = null;
+  E.shade = null;
+  note = null;
+  C.blip = 1;
+  C.st = 1;
+  Sound.play('sting', 0.3, 0.4, 0.8);
+}
+function finaleFrame(dt) {
+  const D = G.end;
+  D.t += dt;
+  const t = D.t;
+  let dx = D.px - D.x,
+    dz = D.pz - D.z,
+    l = Math.hypot(dx, dz) || 1;
+  dx /= l;
+  dz /= l;
+  const q = 1.75,
+    a = Math.atan2(-dx, -dz);
+  cam.position.set(D.x, 0.16, D.z);
+  cam.rotation.set(0.62, a, 0.09);
+  P.x = D.x;
+  P.z = D.z;
+  C.zoom = 0;
+  twin.visible = t > 0.4 && t < 5.4;
+  twin.position.set(D.x + dx * q, 0, D.z + dz * q);
+  twin.rotation.set(0.12, Math.atan2(-dx, -dz), Math.sin(t * 0.8) * 0.012);
+  shade.visible = false;
+  T.lvl = t > 0.4 ? 0.32 * (R() < 0.04 ? 0.3 : 1) : 0;
+  D.lamp = [D.x + dx * (q - 0.1) + dz * 0.42, 0.98, D.z + dz * (q - 0.1) - dx * 0.42];
+  glare.position.set(...D.lamp);
+  glare.visible = t > 0.4;
+  M.glare.uniforms.uW.value = T.lvl * 0.5;
+  T.yaw = Math.atan2(dx, dz);
+  T.pitch = -0.42;
+  C.subject = 1.9;
+  if (t < 0.5) {
+    C.blip = 1;
+    C.st = 1;
+  }
+  if (t > 5.3 && !D.gone) {
+    D.gone = 1;
+    C.blip = 0.9;
+    C.st = 0.5;
+  }
+  if (t > 1.2 && !D.br) {
+    D.br = 1;
+    for (let i = 0; i < 4; i++) Sound.play('breath', 0.3, i % 2 ? 0.9 : 1.2, 0.3, i * 0.95);
+  }
+  if (t > 7.4) {
+    C.st = Math.max(C.st, (t - 7.4) * 0.8);
+    C.blip = Math.max(C.blip, (t - 7.4) * 0.7);
+  }
+  C.fear = 0.2;
+  C.near = 0;
+  finishCam(dt);
+  if (t > 9) over(true);
+}
+const clock = (t) => {
+  t = Math.floor(t);
+  return (
+    Math.floor(t / 3600) +
+    ':' +
+    String(Math.floor(t / 60) % 60).padStart(2, '0') +
+    ':' +
+    String(t % 60).padStart(2, '0')
+  );
+};
+function over(won) {
+  G.mode = 'over';
+  const back = !won && G.check;
+  $('retry').hidden = !back;
+  $('again').classList.toggle('go', !back);
+  if (back) $('retry').textContent = 'Continue from tape ' + back.S.tapes;
+  if (document.exitPointerLock) document.exitPointerLock();
+  let best = 0;
+  try {
+    best = +localStorage.getItem('tape-six-best') || 0;
+    if (S.tapes > best) localStorage.setItem('tape-six-best', S.tapes);
+    if (won) localStorage.removeItem('tape-six-run');
+  } catch (e) {}
+  $('end-title').textContent = won ? 'You were the sixth' : 'End of tape';
+  $('end-text').textContent = won
+    ? 'The camera on the floor was yours. It had been recording the whole time.'
+    : G.end.kind === 'moth'
+      ? 'It found you by your light.'
+      : 'You looked away from it.';
+  $('s-time').textContent = clock(S.t);
+  $('s-dist').textContent = Math.round(S.dist) + ' m';
+  $('s-tape').textContent = S.tapes + ' of 5';
+  $('s-shift').textContent = S.shifts;
+  show('end');
+}
+
+/* ---------- on-screen display ---------- */
+function osd() {
+  const W = hud.width,
+    H = hud.height,
+    m = Math.round(Math.min(W, H) * 0.062),
+    F = (s) => {
+      hx.font = s + 'px DotGothic16, "MS Gothic", monospace';
+    };
+  hx.clearRect(0, 0, W, H);
+  hx.lineJoin = 'round';
+  hx.textBaseline = 'alphabetic';
+  const tx = (s, x, y, al = 'left', col = '#f4f6f2') => {
+    hx.textAlign = al;
+    hx.strokeStyle = 'rgba(0,0,0,.85)';
+    hx.lineWidth = 5;
+    hx.strokeText(s, x, y);
+    hx.fillStyle = col;
+    hx.fillText(s, x, y);
+  };
+  if (G.mode === 'title' || G.mode === 'pause') return;
+  F(25);
+  const now = new Date(Date.now() + (S.osd && S.osd.k === 0 ? -1e11 * 7.7 : 0)),
+    blink = G.time % 1.1 < 0.72;
+  // battery
+  const b = T.batt,
+    bx = m,
+    by = m - 4,
+    low = b < 20;
+  if (!low || blink) {
+    hx.fillStyle = 'rgba(0,0,0,.85)';
+    hx.fillRect(bx - 3, by - 3, 58, 28);
+    hx.fillRect(bx + 50, by + 4, 11, 14);
+    hx.fillStyle = '#f4f6f2';
+    hx.fillRect(bx, by, 52, 22);
+    hx.fillRect(bx + 52, by + 7, 6, 8);
+    hx.fillStyle = '#0a0b0a';
+    hx.fillRect(bx + 3, by + 3, 46, 16);
+    const n = Math.ceil(b / 25);
+    hx.fillStyle = low ? '#ff8a3c' : '#f4f6f2';
+    for (let i = 0; i < n; i++) hx.fillRect(bx + 5 + i * 11, by + 5, 9, 12);
+  }
+  tx(Math.ceil((b * 2.1) / 10) * 1 + 'min', bx + 70, m + 17);
+  if (T.spare) {
+    F(20);
+    tx('+' + T.spare, bx + 70 + 74, m + 16);
+    F(25);
+  }
+  // record light
+  const fake = S.osd && S.osd.k === 1;
+  if (fake) tx('\u25b6 PLAY', W - m, m + 17, 'right');
+  else {
+    tx('REC', W - m - 122, m + 17, 'right');
+    tx(clock(S.t), W - m, m + 17, 'right');
+    if (blink && !(S.osd && S.osd.k === 2)) {
+      hx.beginPath();
+      hx.arc(W - m - 184, m + 8, 9.5, 0, TAU);
+      hx.fillStyle = 'rgba(0,0,0,.85)';
+      hx.fill();
+      hx.beginPath();
+      hx.arc(W - m - 184, m + 8, 7.5, 0, TAU);
+      hx.fillStyle = '#ff1f14';
+      hx.fill();
+    }
+  }
+  const mo = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'],
+    h = now.getHours(),
+    lift = In.touch ? H * 0.27 : 0;
+  if (!In.touch || W > H) {
+    tx(
+      (h < 12 ? 'AM ' : 'PM ') +
+        (h % 12 || 12) +
+        ':' +
+        String(now.getMinutes()).padStart(2, '0') +
+        ':' +
+        String(now.getSeconds()).padStart(2, '0'),
+      m,
+      H - m - 30 - lift,
+    );
+    tx(
+      mo[now.getMonth()] + '.' + String(now.getDate()).padStart(2, ' ') + ' ' + now.getFullYear(),
+      m,
+      H - m - lift,
+    );
+  }
+  if (!In.touch) {
+    tx('SP', W - m, H - m - 30, 'right');
+    tx('TAPE ' + S.tapes + '/5', W - m, H - m, 'right');
+  } else {
+    F(20);
+    tx('TAPE ' + S.tapes + '/5', W - m, m + 46, 'right');
+    F(25);
+  }
+  if (C.zoom > 0.02) {
+    const w = 150,
+      x = W / 2 - w / 2,
+      y = m + 8;
+    hx.fillStyle = 'rgba(0,0,0,.8)';
+    hx.fillRect(x - 3, y - 5, w + 6, 10);
+    hx.fillStyle = '#f4f6f2';
+    hx.fillRect(x, y - 2, w, 4);
+    hx.fillRect(x + C.zoom * (w - 8), y - 9, 8, 18);
+    F(20);
+    tx('W', x - 14, y + 7, 'right');
+    tx('T', x + w + 14, y + 7);
+    F(25);
+  }
+  if (C.hunt > 0 || C.wait > 0 || C.g > 0.45) {
+    hx.strokeStyle = 'rgba(244,246,242,.55)';
+    hx.lineWidth = 2;
+    const s = 26,
+      X = W / 2,
+      Y = H / 2;
+    hx.beginPath();
+    for (const a of [-1, 1]) {
+      hx.moveTo(X + a * (s - 9), Y - s * 0.7);
+      hx.lineTo(X + a * s, Y - s * 0.7);
+      hx.lineTo(X + a * s, Y + s * 0.7);
+      hx.lineTo(X + a * (s - 9), Y + s * 0.7);
+    }
+    hx.stroke();
+  }
+  if (T.crank > 0.3) {
+    F(21);
+    tx('Cranking', W / 2, H * 0.72, 'center', '#ffb27a');
+    F(25);
+  }
+  if (P.crouch) {
+    F(20);
+    tx('Low', m, m + 50);
+    F(25);
+  }
+  if (prompt) {
+    F(23);
+    tx((In.touch ? '' : '[E] ') + prompt.text, W / 2, H * 0.62, 'center');
+  }
+  if (note) {
+    F(note.small ? 21 : 24);
+    const mw = Math.min(W - m * 2, 620),
+      lines = [];
+    for (const para of note.text.split('\n')) {
+      let l = '';
+      for (const w of para.split(' ')) {
+        const q = l ? l + ' ' + w : w;
+        if (hx.measureText(q).width > mw && l) {
+          lines.push(l);
+          l = w;
+        } else l = q;
+      }
+      lines.push(l);
+    }
+    const lh = note.small ? 28 : 32,
+      y0 = (In.touch && W < H ? H * 0.56 : H * 0.8) - (lines.length - 1) * lh;
+    lines.forEach((l, i) =>
+      tx(l, W / 2, y0 + i * lh, 'center', !note.small && i === 0 ? '#ffb27a' : '#f4f6f2'),
+    );
+  }
+}
+
+/* ---------- frame ---------- */
+const Y = new THREE.Vector3(0, 1, 0),
+  right = new THREE.Vector3(),
+  upv = new THREE.Vector3(),
+  cold = new THREE.Vector3(1, 0.955, 0.87),
+  warm = new THREE.Vector3(1, 0.4, 0.085);
+function aim() {
+  // lamp sits right of and below the lens, aimed to meet it a few metres out
+  const D = U.uLD.value.set(
+    -Math.sin(T.yaw) * Math.cos(T.pitch),
+    Math.sin(T.pitch),
+    -Math.cos(T.yaw) * Math.cos(T.pitch),
+  );
+  right.crossVectors(D, Y).normalize();
+  upv.crossVectors(right, D);
+  const L = U.uLP.value;
+  if (G.mode === 'finale') L.set(...G.end.lamp);
+  else if (G.mode === 'dead' && !G.end.fell) {
+    L.copy(cam.position).addScaledVector(right, 0.13).addScaledVector(upv, -0.15);
+    D.addScaledVector(right, -0.2).addScaledVector(upv, 0.22).normalize();
+  } else {
+    L.copy(cam.position)
+      .addScaledVector(right, 0.29)
+      .addScaledVector(upv, G.mode === 'dead' && G.end.fell ? 0.02 : -0.24);
+    if (!World.open(L.x, L.z)) L.copy(cam.position);
+    L.y = Math.max(0.07, L.y);
+    D.addScaledVector(right, -0.042).addScaledVector(upv, 0.03).normalize();
+  }
+  const h = (beam.hit = World.ray(L.x, L.y, L.z, D.x, D.y, D.z, 60));
+  beam.t = h.t;
+  beam.x = L.x + D.x * (h.t - 0.3);
+  beam.y = L.y + D.y * (h.t - 0.3);
+  beam.z = L.z + D.z * (h.t - 0.3);
+}
+function draw(dt) {
+  U.uTime.value = G.time % 600;
+  U.uEye.value.copy(cam.position);
+  const D = U.uLD.value,
+    L = U.uLP.value,
+    h = beam.hit;
+  const lv = T.lvl,
+    w = clamp((T.batt - 4) / 34, 0, 1),
+    tint = tmp.copy(warm).lerp(cold, G.mode === 'finale' ? 0.8 : Math.pow(w, 0.7));
+  U.uLC.value.copy(tint).multiplyScalar(lv * 2.7);
+  U.uBP.value.set(
+    L.x + D.x * h.t + h.n[0] * 0.55,
+    L.y + D.y * h.t + h.n[1] * 0.55,
+    L.z + D.z * h.t + h.n[2] * 0.55,
+  );
+  U.uBN.value.set(...h.n);
+  U.uBC.value.copy(U.uLC.value).multiplyScalar(h.miss ? 0 : 2.9 / (1 + h.t * 0.06));
+  U.uLcd.value = G.mode === 'finale' ? 0.55 : 0.0042;
+  // auto exposure chases what the lens sees
+  const est = lv * 2.7 * (1.5 / (0.42 + 0.052 * (C.meter || 5) ** 2) + 0.1);
+  C.exp +=
+    (clamp(0.92 / (est + 0.19), 0.5, 2.5) * (1 + C.zoom * 0.8) - C.exp) *
+    ease(est > 0.9 / C.exp ? 3.2 : 1.1, dt);
+  // glitch envelope
+  C.blip = Math.max(0, C.blip - dt * 1.9);
+  C.st = Math.max(0, C.st - dt * 1.6);
+  const pulse = (C.near || 0) * (0.55 + 0.45 * n1(G.time * 7, 2)),
+    k = Opt.flash ? 1 : 0.4;
+  C.g = clamp(Math.max(C.blip, pulse), 0, 1);
+  const st = clamp(Math.max(C.st, (C.near || 0) ** 1.7 * 0.55 * (0.6 + 0.4 * n1(G.time * 11, 4))), 0, 1);
+  const u = M.tape.uniforms;
+  u.uG.value = C.g * k;
+  u.uSt.value = st * k;
+  u.uExp.value = C.exp * Opt.bright;
+  u.uGain.value = clamp((C.exp - 0.45) / 3.2, 0, 0.8);
+  u.uFade.value = C.fade;
+  u.uCut.value = G.mode === 'over' ? 1 : 0;
+  u.uRoll.value = Opt.flash && C.g > 0.8 ? Math.sin(G.time * 13) * (C.g - 0.8) * 0.5 : 0;
+  M.lens.uniforms.uDef.value = C.g * C.g * 0.012;
+  M.lens.uniforms.uZoomK.value = 1 + C.zoom * 3.2;
+  U.uFocus.value = 1 / Math.max(C.foc, 0.01);
+  U.uPx.value = rt.h / (2 * Math.tan((cam.fov * Math.PI) / 360));
+  M.vol.uniforms.uFwd.value.copy(fwd);
+  M.vol.uniforms.uHaze.value = 1 - C.zoom * 0.8;
+  Sound.mix({
+    tension: (S.stage / 4) * 0.6 + C.fear * 0.4,
+    st,
+    servo: C.servo || 0,
+    dyn: T.crank,
+    dread: C.near || 0,
+  });
+  if (G.time > (G.hudAt || 0)) {
+    G.hudAt = G.time + 0.09;
+    osd();
+    hudTex.needsUpdate = true;
+  }
+
+  if (lv > 0.004) {
+    lamp.position.copy(L);
+    lamp.up.set(0, 1, 0);
+    if (Math.abs(D.y) > 0.98) lamp.up.set(1, 0, 0);
+    lamp.lookAt(L.x + D.x, L.y + D.y, L.z + D.z);
+    lamp.updateMatrixWorld();
+    U.uLM.value.multiplyMatrices(lamp.projectionMatrix, lamp.matrixWorldInverse);
+    scene.overrideMaterial = M.depth;
+    renderer.setRenderTarget(rt.sh);
+    renderer.render(scene, lamp);
+    scene.overrideMaterial = null;
+  }
+  M.vol.uniforms.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
+  renderer.setRenderTarget(rt.col);
+  renderer.render(scene, cam);
+  for (const [m, t] of [
+    [M.vol, rt.vol],
+    [M.lens, rt.lens],
+    [M.tape, null],
+  ]) {
+    quad.material = m;
+    renderer.setRenderTarget(t);
+    renderer.render(quadScene, quadCam);
+  }
+}
+function titleFrame(dt) {
+  // a camera left running in a hallway
+  const t = G.time;
+  P.x = 0.4;
+  P.z = 14.5;
+  cam.position.set(P.x, 1.5, P.z);
+  C.zoom = 0;
+  C.yaw = -0.1 + Math.sin(t * 0.17) * 0.1;
+  cam.rotation.set(-0.02 + n1(t * 0.5, 2) * 0.01, C.yaw, 0.02 + n1(t * 0.4, 5) * 0.01);
+  P.yaw = C.yaw;
+  T.yaw = lerp(T.yaw, C.yaw - 0.06 + Math.sin(t * 0.31) * 0.12, ease(2, dt));
+  T.pitch = -0.06 + Math.sin(t * 0.23) * 0.04;
+  T.batt = 86;
+  T.lvl = lerp(T.lvl, R() < 0.008 ? 0.1 : 0.95, ease(9, dt));
+  C.fear = 0;
+  P.ex = 0;
+  finishCam(dt);
+  S.shadeIn -= dt;
+  if (S.shadeIn < 0 || S.shadeIn > 20) {
+    S.shadeIn = 9 + R() * 8;
+    if (t > 4) glimpse();
+  }
+  runShade(dt);
+}
+function tick(dt) {
+  G.time += dt;
+  if (note && (note.t -= dt) <= 0) {
+    note = null;
+    G.hudAt = 0;
+  }
+  if (S.osd && (S.osd.t -= dt) <= 0) S.osd = null;
+  if (G.mode === 'play') {
+    C.fear = C.fear || 0;
+    movePlayer(dt);
+    torch(dt);
+    camera(dt);
+    director(dt);
+  } else if (G.mode === 'dead') deadFrame(dt);
+  else if (G.mode === 'finale') finaleFrame(dt);
+  else if (G.mode === 'title' || G.mode === 'load') titleFrame(dt);
+  aim();
+  if (G.mode !== 'load') C.fade = lerp(C.fade, 1, ease(1.6, dt));
+  Sound.listener(cam.position.x, cam.position.y, cam.position.z, fwd, C.zoom);
+  World.update(P.x, P.z, 2);
+}
+let prev = 0,
+  slow = 0,
+  fast = 0;
+function loop(ts) {
+  requestAnimationFrame(loop);
+  if (G.test) return;
+  const raw = (ts - prev) / 1000;
+  prev = ts;
+  if (G.mode === 'pause') return;
+  const dt = clamp(raw, 0.001, 0.05);
+  tick(dt);
+  draw(dt);
+  // trade resolution for smoothness; it is a camcorder, it can take it
+  if (raw < 0.2) {
+    if (raw > 0.024) {
+      slow++;
+      fast = 0;
+    } else {
+      fast++;
+      slow = Math.max(0, slow - 0.35);
+    }
+    if (slow > 40 && resH > 380) {
+      resH = Math.max(380, resH * 0.84);
+      slow = 0;
+      G.peak = resH;
+      size();
+    } else if (fast > 900 && resH < 900 && !G.peak) {
+      resH *= 1.12;
+      fast = 0;
+      size();
+    }
+  }
+}
+
+/* ---------- screens ---------- */
+function show(id) {
+  for (const s of ['title', 'pause', 'end']) $(s).hidden = s !== id;
+  document.body.classList.toggle('playing', !id);
+  $('touch').hidden = !!id || !In.touch;
+  if (id && id !== 'title') {
+    const b = $(id).querySelector('button');
+    b && b.focus({ preventScroll: true });
+  }
+}
+function start(keep) {
+  Sound.init();
+  G.check = keep || null;
+  fresh(keep ? keep.S.seed : (R() * 2 ** 31) | 0, keep);
+  C.fade = 0;
+  C.st = 0.8;
+  C.blip = 0.7;
+  G.mode = 'play';
+  show(null);
+  lock();
+  if (matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches) {
+    In.touch = true;
+    document.body.classList.add('touch');
+    $('touch').hidden = false;
+  }
+  Sound.play('clack', 0.6, 0.8);
+  Sound.play('beep', 0.25, 1, 0, 0.3);
+}
+function pause() {
+  if (G.mode !== 'play') return;
+  G.mode = 'pause';
+  In.zoom = In.crank = In.run = In.drag = false;
+  for (const k in K) K[k] = false;
+  if (document.exitPointerLock) document.exitPointerLock();
+  Sound.suspend();
+  show('pause');
+  G.hudAt = 0;
+  draw(0.001);
+}
+function resume() {
+  Sound.resume();
+  G.mode = 'play';
+  show(null);
+  lock();
+}
+const run = () => ({
+  P: { x: P.x, z: P.z, yaw: P.yaw },
+  T: { batt: T.batt, spare: T.spare },
+  S: { seed: S.seed, t: S.t, dist: S.dist, tapes: S.tapes, shifts: S.shifts },
+});
+function save() {
+  G.check = run();
+  try {
+    localStorage.setItem('tape-six-run', JSON.stringify(G.check));
+  } catch (e) {}
+}
+function wireUI() {
+  let kept = null;
+  try {
+    kept = JSON.parse(localStorage.getItem('tape-six-run'));
+  } catch (e) {}
+  // Ignore a damaged or hand-edited save instead of crashing on it.
+  const nums = (o, keys) => !!o && keys.split(' ').every((k) => Number.isFinite(o[k]));
+  const ok =
+    !!kept &&
+    nums(kept.P, 'x z yaw') &&
+    nums(kept.T, 'batt spare') &&
+    nums(kept.S, 'seed t dist tapes shifts') &&
+    kept.S.tapes > 0;
+  if (!ok) kept = null;
+  $('go-on').hidden = !ok;
+  if (ok) $('go-on').textContent = 'Continue from tape ' + kept.S.tapes;
+  $('go').onclick = () => start();
+  $('go-on').onclick = () => start(kept);
+  $('back').onclick = resume;
+  $('retry').onclick = () => start(G.check);
+  $('again').onclick = () => start();
+  $('quit').onclick = $('to-title').onclick = () => location.reload();
+  const bind = (id, k) =>
+    document.querySelectorAll('[data-o=' + k + ']').forEach((e) => {
+      const chk = e.type === 'checkbox';
+      chk ? (e.checked = Opt[k]) : (e.value = Opt[k]);
+      e.oninput = () => {
+        Opt[k] = chk ? e.checked : +e.value;
+        if (k === 'vol') Sound.volume(Opt.vol);
+        document.querySelectorAll('[data-o=' + k + ']').forEach((o) => {
+          if (o !== e) chk ? (o.checked = Opt[k]) : (o.value = Opt[k]);
+        });
+        try {
+          localStorage.setItem('tape-six-options', JSON.stringify(Opt));
+        } catch (_) {}
+      };
+    });
+  for (const k in Opt) bind(k, k);
+  Sound.volume(Opt.vol);
+}
+function main() {
+  if (!window.THREE) {
+    $('msg').textContent = 'The 3D library did not load. Check your connection and reload.';
+    return;
+  }
+  try {
+    boot();
+  } catch (e) {
+    console.error(e);
+    $('msg').textContent = 'This game needs WebGL 2. Turn on hardware acceleration, or try another browser.';
+    return;
+  }
+  fresh(90210);
+  T.lvl = 0;
+  wireMouse($('view'));
+  wireTouch();
+  wireUI();
+  G.mode = 'title';
+  $('msg').hidden = true;
+  show('title');
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) {
+    hot.snapshot(() => (G.mode === 'play' || G.mode === 'pause' ? run() : {}));
+    if (hot.ready)
+      hot.ready((d) => {
+        if (d && d.S) {
+          try {
+            localStorage.setItem('tape-six-run', JSON.stringify(d));
+          } catch (e) {}
+          fresh(d.S.seed, d);
+          G.mode = 'pause';
+          show('pause');
+          C.fade = 1;
+          tick(0.001);
+          draw(0.016);
+        }
+      });
+  }
+  if (document.fonts && document.fonts.load)
+    document.fonts.load('25px DotGothic16').then(() => {
+      G.hudAt = 0;
+    });
+  requestAnimationFrame(loop);
+}
+setTimeout(main, 30);
+    </script>
+  </body>
+</html>
