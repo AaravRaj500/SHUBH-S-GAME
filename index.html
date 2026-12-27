@@ -2846,11 +2846,11 @@ function fresh(seed, keep) {
 }
 // dread first: tapes push the stages on, but never faster than the clock allows
 const stageOf = () =>
-  (S.tapes >= 4 && S.t > 240) || S.t > 500
+  S.t > 500
     ? 4
-    : (S.tapes >= 2 && S.t > 130) || S.t > 300
+    : S.t > 300
       ? 3
-      : (S.tapes >= 1 && S.t > 50) || S.t > 150
+      : S.t > 150
         ? 2
         : S.t > 20
           ? 1
